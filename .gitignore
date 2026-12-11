@@ -1,4 +1,8 @@
 uploads_data/
+public/
+.vercel/
+__pycache__/
+*.pyc
 node_modules/
 .env
 *.log

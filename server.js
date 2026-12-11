@@ -8,12 +8,13 @@ const { spawn, execFile, spawnSync } = require('child_process');
 
 const PORT = Number(process.env.PORT || 8123);
 const HOST = process.env.HOST || '0.0.0.0';
-const IS_PROD = process.env.NODE_ENV === 'production';
+const IS_VERCEL = Boolean(process.env.VERCEL || process.env.VERCEL_ENV || process.env.NOW_REGION);
+const IS_PROD = process.env.NODE_ENV === 'production' || IS_VERCEL;
 const PUBLIC_BASE_URL = (process.env.PUBLIC_BASE_URL || '').replace(/\/+$/, '');
 const ROOT_DIR = __dirname;
 const DATA_DIR = process.env.MMCR_DATA_DIR
   ? path.resolve(process.env.MMCR_DATA_DIR)
-  : path.join(ROOT_DIR, 'uploads_data');
+  : (IS_VERCEL ? path.join(os.tmpdir(), 'mmcr_uploads_data') : path.join(ROOT_DIR, 'uploads_data'));
 const FILES_DIR = path.join(DATA_DIR, 'files');
 const MODELS_FILE = path.join(DATA_DIR, 'models.json');
 const MMCR_DB_FILE = path.join(DATA_DIR, 'mmcr_db.json');
@@ -51,25 +52,42 @@ const COMPRESSIBLE_EXTS = new Set([
   '.stl', '.ply', '.obj', '.gltf', '.glb'
 ]);
 
-function resolvePythonBin() {
-  if (process.env.PYTHON_BIN) return process.env.PYTHON_BIN;
+let cachedPythonBin = null;
+function getPythonBin() {
+  if (cachedPythonBin) return cachedPythonBin;
+  if (process.env.PYTHON_BIN) {
+    cachedPythonBin = process.env.PYTHON_BIN;
+    return cachedPythonBin;
+  }
   for (const candidate of ['python3', 'python']) {
     try {
       const check = spawnSync(candidate, ['--version'], { stdio: 'ignore', windowsHide: true });
-      if (check.status === 0) return candidate;
+      if (check.status === 0) {
+        cachedPythonBin = candidate;
+        return cachedPythonBin;
+      }
     } catch {
       // try next
     }
   }
-  return 'python';
+  cachedPythonBin = 'python';
+  return cachedPythonBin;
 }
-const PYTHON_BIN = resolvePythonBin();
 
-fs.mkdirSync(FILES_DIR, { recursive: true });
+function ensureDirSafe(dirPath) {
+  if (!fs.existsSync(dirPath)) {
+    fs.mkdirSync(dirPath, { recursive: true });
+  }
+}
+ensureDirSafe(FILES_DIR);
 
 function loadOrCreateAuthSecret() {
   if (process.env.MMCR_AUTH_SECRET && process.env.MMCR_AUTH_SECRET.length >= 16) {
     return process.env.MMCR_AUTH_SECRET;
+  }
+  if (IS_VERCEL) {
+    const seed = process.env.VERCEL_PROJECT_ID || process.env.VERCEL_GIT_REPO_ID || 'mmcr-vercel-default-seed';
+    return crypto.createHash('sha256').update(`mmcr-auth-v1:${seed}`).digest('hex');
   }
   if (fs.existsSync(SECRET_FILE)) {
     const existing = fs.readFileSync(SECRET_FILE, 'utf8').trim();
@@ -306,42 +324,49 @@ function setSessionCookieHeader(req, token, maxAgeSec) {
   }
   return parts.join('; ');
 }
-if (!fs.existsSync(MODELS_FILE)) fs.writeFileSync(MODELS_FILE, '[]', 'utf8');
-if (!fs.existsSync(MMCR_DB_FILE)) {
-  fs.writeFileSync(
-    MMCR_DB_FILE,
-    JSON.stringify({
-      customPatients: [],
-      customEncounters: [],
-      customAssets: [],
-      patientOverrides: {},
-      assetOverrides: {},
-      shareTokens: []
-    }, null, 2),
-    'utf8'
-  );
+function ensureStorageInitialized() {
+  ensureDirSafe(FILES_DIR);
+  ensureUsersSeeded();
+  if (!fs.existsSync(MODELS_FILE)) fs.writeFileSync(MODELS_FILE, '[]', 'utf8');
+  if (!fs.existsSync(MMCR_DB_FILE)) {
+    fs.writeFileSync(
+      MMCR_DB_FILE,
+      JSON.stringify({
+        customPatients: [],
+        customEncounters: [],
+        customAssets: [],
+        patientOverrides: {},
+        assetOverrides: {},
+        shareTokens: []
+      }, null, 2),
+      'utf8'
+    );
+  }
+  if (!fs.existsSync(AUDIT_FILE)) {
+    fs.writeFileSync(
+      AUDIT_FILE,
+      JSON.stringify(
+        [
+          {
+            id: 'AUD-INIT-01',
+            timestamp: new Date().toISOString(),
+            actor: 'Dr. Hieu Truong',
+            role: 'Clinician / Lead',
+            action: 'SYSTEM_BOOT',
+            targetId: 'MMCR-SERVER',
+            detail: IS_VERCEL
+              ? 'Initialized Multimodal Digital Patient Record API on Vercel Serverless.'
+              : 'Initialized Multimodal Digital Patient Record server.'
+          }
+        ],
+        null,
+        2
+      ),
+      'utf8'
+    );
+  }
 }
-if (!fs.existsSync(AUDIT_FILE)) {
-  fs.writeFileSync(
-    AUDIT_FILE,
-    JSON.stringify(
-      [
-        {
-          id: 'AUD-INIT-01',
-          timestamp: new Date().toISOString(),
-          actor: 'Dr. Hieu Truong',
-          role: 'Clinician / Lead',
-          action: 'SYSTEM_BOOT',
-          targetId: 'MMCR-SERVER',
-          detail: 'Initialized Multimodal Digital Patient Record server with Cloudflare Quick Tunnel.'
-        }
-      ],
-      null,
-      2
-    ),
-    'utf8'
-  );
-}
+ensureStorageInitialized();
 
 function readJSONFile(filePath, fallback) {
   try {
@@ -410,6 +435,14 @@ function sendJSON(res, status, data, extraHeaders = {}) {
 }
 
 function readRequestBody(req, maxBytes = 2 * 1024 * 1024) {
+  if (req.body !== undefined && req.body !== null) {
+    let buf;
+    if (Buffer.isBuffer(req.body)) buf = req.body;
+    else if (typeof req.body === 'string') buf = Buffer.from(req.body, 'utf8');
+    else buf = Buffer.from(JSON.stringify(req.body), 'utf8');
+    if (buf.length > maxBytes) return Promise.reject(new Error('Payload too large'));
+    return Promise.resolve(buf);
+  }
   return new Promise((resolve, reject) => {
     const chunks = [];
     let total = 0;
@@ -577,9 +610,10 @@ function startCloudflareTunnel() {
   }
 }
 
-/* ==================== HTTP SERVER ==================== */
-const server = http.createServer(async (req, res) => {
-  const parsedUrl = new URL(req.url, `http://127.0.0.1:${PORT}`);
+/* ==================== HTTP REQUEST HANDLER ==================== */
+async function handleRequest(req, res) {
+  ensureStorageInitialized();
+  const parsedUrl = new URL(req.url, `http://${req.headers.host || `127.0.0.1:${PORT}`}`);
   const pathname = decodeURIComponent(parsedUrl.pathname);
 
   // ---- Health & Network Discovery ----
@@ -588,6 +622,7 @@ const server = http.createServer(async (req, res) => {
       status: 'ok',
       service: 'mmcr-digital-patient-twin',
       mode: IS_PROD || PUBLIC_BASE_URL ? 'cloud' : 'local',
+      runtime: IS_VERCEL ? 'vercel-serverless' : 'node-server',
       uptimeSec: Math.round(process.uptime()),
       timestamp: new Date().toISOString()
     });
@@ -607,12 +642,14 @@ const server = http.createServer(async (req, res) => {
       const score = (ip) => (ip.startsWith('192.168.') ? 3 : ip.startsWith('10.') ? 2 : 1);
       return score(b) - score(a);
     });
-    const lanUrls = ips.map((ip) => `http://${ip}:${PORT}`);
-    const publicBase = PUBLIC_BASE_URL || (tunnelState.status === 'connected' ? tunnelState.publicUrl : null);
+    const lanUrls = IS_VERCEL ? [] : ips.map((ip) => `http://${ip}:${PORT}`);
+    const reqProto = req.headers['x-forwarded-proto'] || (IS_VERCEL ? 'https' : 'http');
+    const inferredPublic = IS_VERCEL && req.headers.host ? `${reqProto}://${req.headers.host}` : null;
+    const publicBase = PUBLIC_BASE_URL || inferredPublic || (tunnelState.status === 'connected' ? tunnelState.publicUrl : null);
     return sendJSON(res, 200, {
       port: PORT,
       lanUrls,
-      ipadLanUrl: lanUrls[0] ? `${lanUrls[0]}/ipad` : `http://localhost:${PORT}/ipad`,
+      ipadLanUrl: lanUrls[0] ? `${lanUrls[0]}/ipad` : (publicBase ? `${publicBase.replace(/\/+$/, '')}/ipad` : `http://localhost:${PORT}/ipad`),
       publicUrl: publicBase || null,
       ipadPublicUrl: publicBase ? `${publicBase.replace(/\/+$/, '')}/ipad` : null,
       mode: IS_PROD || PUBLIC_BASE_URL ? 'cloud' : 'local'
@@ -749,8 +786,10 @@ const server = http.createServer(async (req, res) => {
   }
 
   // ---- Tunnel / Public Deployment URL APIs ----
-  const effectiveTunnel = PUBLIC_BASE_URL
-    ? { status: 'connected', publicUrl: PUBLIC_BASE_URL, error: null, mode: 'cloud', updatedAt: Date.now() }
+  const reqProto = req.headers['x-forwarded-proto'] || (IS_VERCEL ? 'https' : 'http');
+  const effectivePublicUrl = PUBLIC_BASE_URL || (IS_VERCEL && req.headers.host ? `${reqProto}://${req.headers.host}` : null);
+  const effectiveTunnel = effectivePublicUrl
+    ? { status: 'connected', publicUrl: effectivePublicUrl, error: null, mode: 'cloud', updatedAt: Date.now() }
     : (IS_PROD
         ? { status: 'connected', publicUrl: null, error: null, mode: 'cloud', updatedAt: Date.now() }
         : { ...tunnelState, mode: 'tunnel' });
@@ -1064,7 +1103,7 @@ const server = http.createServer(async (req, res) => {
           '            fp = os.path.join(root, f)',
           '            z.write(fp, os.path.join("MMCR_Case_Template", os.path.relpath(fp, src)))'
         ].join('\n');
-        execFile(PYTHON_BIN, ['-c', pyCode, tplDir, tmpOut], { maxBuffer: 2 * 1024 * 1024 }, (err, _out, stderr) => {
+        execFile(getPythonBin(), ['-c', pyCode, tplDir, tmpOut], { maxBuffer: 2 * 1024 * 1024 }, (err, _out, stderr) => {
           if (err) return reject(new Error(stderr || err.message));
           resolve();
         });
@@ -1162,7 +1201,7 @@ const server = http.createServer(async (req, res) => {
 
       const unpacked = await new Promise((resolve, reject) => {
         execFile(
-          PYTHON_BIN,
+          getPythonBin(),
           [path.join(ROOT_DIR, 'scripts', 'unpack_zip_helper.py'), tmpZip, FILES_DIR],
           { maxBuffer: 8 * 1024 * 1024 },
           (err, stdout, stderr) => {
@@ -1496,19 +1535,38 @@ const server = http.createServer(async (req, res) => {
     extraStaticHeaders['Service-Worker-Allowed'] = '/';
   }
   streamFileWithRanges(req, res, targetPath, MIME_TYPES[ext] || 'application/octet-stream', extraStaticHeaders);
-});
+}
 
-server.listen(PORT, HOST, () => {
-  console.log(`MMCR Server running at http://${HOST}:${PORT} (${IS_PROD ? 'production' : 'development'})`);
-  if (!IS_PROD && process.env.DISABLE_CLOUDFLARED !== '1' && !PUBLIC_BASE_URL) {
-    startCloudflareTunnel();
+async function requestHandler(req, res) {
+  try {
+    await handleRequest(req, res);
+  } catch (err) {
+    console.error('[MMCR Server Error]', err);
+    if (!res.headersSent) {
+      sendJSON(res, 500, { error: err?.message || 'Internal server error' });
+    } else {
+      res.end();
+    }
   }
-});
+}
 
-const cleanup = () => {
-  stopCloudflareTunnel();
-  process.exit(0);
-};
-process.on('SIGINT', cleanup);
-process.on('SIGTERM', cleanup);
-process.on('exit', () => stopCloudflareTunnel());
+if (!IS_VERCEL && require.main === module) {
+  const server = http.createServer(requestHandler);
+  server.listen(PORT, HOST, () => {
+    console.log(`MMCR Server running at http://${HOST}:${PORT} (${IS_PROD ? 'production' : 'development'})`);
+    if (!IS_PROD && process.env.DISABLE_CLOUDFLARED !== '1' && !PUBLIC_BASE_URL) {
+      startCloudflareTunnel();
+    }
+  });
+
+  const cleanup = () => {
+    stopCloudflareTunnel();
+    process.exit(0);
+  };
+  process.on('SIGINT', cleanup);
+  process.on('SIGTERM', cleanup);
+  process.on('exit', () => stopCloudflareTunnel());
+}
+
+module.exports = requestHandler;
+module.exports.requestHandler = requestHandler;
