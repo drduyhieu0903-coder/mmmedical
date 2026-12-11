@@ -1,0 +1,8 @@
+uploads_data/
+node_modules/
+.env
+*.log
+bin/
+*.zip
+.DS_Store
+Thumbs.db

@@ -1,0 +1,7 @@
+bin/
+uploads_data/
+node_modules/
+*.log
+.git/
+.env
+start_app.bat

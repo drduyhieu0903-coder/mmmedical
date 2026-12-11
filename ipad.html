@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#060b16" id="m-meta-theme-color" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="MMCR iPad" />
+  <title>MMCR iPad — Digital Patient Twin</title>
+  <link rel="icon" type="image/x-icon" href="./assets/icons/ico/patient-twin-vision.ico" />
+  <link rel="icon" type="image/png" href="./assets/icons/png/patient-twin-vision.png" />
+  <link rel="apple-touch-icon" href="./assets/icons/png/patient-twin-vision.png" />
+  <link rel="manifest" href="./manifest-ipad.webmanifest" />
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('mmcr_theme') || 'dark';
+        document.documentElement.dataset.theme = t === 'light' ? 'light' : 'dark';
+      } catch (e) {
+        document.documentElement.dataset.theme = 'dark';
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="./ipad.css" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <!-- LOGIN GATE OVERLAY -->
+  <div class="m-auth-gate" id="m-auth-gate" hidden>
+    <div class="m-auth-card">
+      <div class="m-auth-top">
+        <div class="m-auth-brand">
+          <img src="./assets/icons/png/patient-twin-vision.png" alt="MMCR Logo" />
+          <div>
+            <small>DIGITAL PATIENT TWIN • IPAD</small>
+            <h1>MMCR Clinical Studio</h1>
+          </div>
+        </div>
+        <button type="button" class="m-icon-btn" id="m-auth-theme-btn" aria-label="Đổi chế độ Sáng/Tối">☀</button>
+      </div>
+
+      <form id="m-login-form" class="m-form" autocomplete="on">
+        <label class="m-field">
+          <span>Tên đăng nhập</span>
+          <input type="text" id="m-login-user" name="username" autocomplete="username" placeholder="admin / doctor / viewer" required />
+        </label>
+        <label class="m-field">
+          <span>Mật khẩu</span>
+          <div class="m-pw-wrap">
+            <input type="password" id="m-login-pass" name="password" autocomplete="current-password" placeholder="Nhập mật khẩu..." required />
+            <button type="button" class="m-pw-eye" id="m-toggle-pw" aria-label="Hiện/Ẩn mật khẩu">👁</button>
+          </div>
+        </label>
+        <label class="m-check-row">
+          <input type="checkbox" id="m-login-remember" checked />
+          <span>Ghi nhớ đăng nhập (7 ngày)</span>
+        </label>
+        <div class="m-err-box" id="m-login-err" hidden></div>
+        <button type="submit" class="m-btn-primary" id="m-login-submit">Vào MMCR iPad Studio →</button>
+      </form>
+
+      <div class="m-demo-box" id="m-demo-pills">
+        <small>Đăng nhập nhanh 1 chạm:</small>
+        <div class="m-demo-row">
+          <button type="button" class="m-chip" data-demo="admin">Admin</button>
+          <button type="button" class="m-chip" data-demo="doctor">Bác sĩ</button>
+          <button type="button" class="m-chip" data-demo="viewer">Viewer</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN IPAD APP SHELL -->
+  <div class="m-app-shell">
+    <!-- TOP BAR -->
+    <header class="m-topbar">
+      <div class="m-topbar-left">
+        <img src="./assets/icons/png/patient-twin-vision.png" alt="" class="m-brand-ico" />
+        <select id="m-patient-select" class="m-select" aria-label="Chọn hồ sơ bệnh nhân"></select>
+      </div>
+      <div class="m-topbar-right">
+        <div class="m-mode-switch" id="m-mode-switch" role="group" aria-label="Chuyển phiên bản Máy tính hoặc iPad">
+          <button type="button" class="m-mode-btn" id="m-btn-switch-desktop" title="Chuyển về phiên bản Máy tính đầy đủ">🖥 <span class="m-mode-txt">Máy tính</span></button>
+          <span class="m-mode-btn active" aria-current="page">📱 <span class="m-mode-txt">iPad</span></span>
+        </div>
+        <button type="button" class="m-icon-btn" id="m-theme-btn" title="Đổi giao diện Sáng / Tối" aria-label="Toggle Light/Dark">
+          <span class="m-theme-ico">☀</span>
+        </button>
+        <button type="button" class="m-user-pill" id="m-user-pill" title="Cài đặt tài khoản">
+          <span class="m-avatar" id="m-avatar">HT</span>
+          <span class="m-user-name" id="m-user-name">Admin</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- MAIN CONTENT VIEWS -->
+    <main class="m-main">
+      <!-- TAB 1: CHAIRSIDE 3D STUDIO -->
+      <section class="m-view active" id="m-view-3d" data-view="3d">
+        <div class="m-ctrl-strip">
+          <div class="m-seg-group" aria-label="Bố cục màn hình 3D">
+            <button type="button" class="m-seg-btn" data-m-layout="1">1 Model</button>
+            <button type="button" class="m-seg-btn active" data-m-layout="2">2 Song song</button>
+            <button type="button" class="m-seg-btn" data-m-layout="3">3 Đa chiều</button>
+          </div>
+
+          <div class="m-mod-scroll" id="m-mod-pills">
+            <button type="button" class="m-pill active" data-m-mod="facial">Khuôn mặt</button>
+            <button type="button" class="m-pill" data-m-mod="ios">IOS Hàm</button>
+            <button type="button" class="m-pill" data-m-mod="cbct">CBCT Xương</button>
+            <button type="button" class="m-pill" data-m-mod="exocad">Exocad</button>
+            <span class="m-ios-arch-wrap" id="m-ios-arch-wrap" hidden>
+              <button type="button" class="m-pill active" data-m-arch="upper">Trên</button>
+              <button type="button" class="m-pill" data-m-arch="lower">Dưới</button>
+            </span>
+            <button type="button" class="m-pill m-pill-accent" id="m-btn-quick-mpr">MPR Lát cắt</button>
+          </div>
+        </div>
+
+        <div class="m-stage-wrap">
+          <div class="m-stage-grid" id="m-stage-grid" data-layout="2">
+            <!-- PANE 0 -->
+            <article class="m-pane" id="m-pane-0">
+              <header class="m-pane-head">
+                <span class="m-pane-tag" id="m-pane-label-0">01 • Facial</span>
+                <select class="m-pane-select" data-m-pane-sel="0" aria-label="Chọn model khung 1"></select>
+                <button type="button" class="m-mini-btn" data-m-pane-reset="0" title="Reset khung 1">↻</button>
+              </header>
+              <div class="m-canvas-wrap" id="m-stage-0">
+                <span class="m-hud-badge" id="m-badge-0">Đang tải...</span>
+                <canvas class="m-gizmo" id="m-gizmo-0" width="54" height="54"></canvas>
+                <div class="m-stage-load" id="m-load-0" hidden><div class="m-spinner"></div><span>Đang tải 3D...</span></div>
+              </div>
+            </article>
+
+            <!-- PANE 1 -->
+            <article class="m-pane" id="m-pane-1">
+              <header class="m-pane-head">
+                <span class="m-pane-tag" id="m-pane-label-1">02 • IOS</span>
+                <select class="m-pane-select" data-m-pane-sel="1" aria-label="Chọn model khung 2"></select>
+                <button type="button" class="m-mini-btn" data-m-pane-reset="1" title="Reset khung 2">↻</button>
+              </header>
+              <div class="m-canvas-wrap" id="m-stage-1">
+                <span class="m-hud-badge" id="m-badge-1">Đang tải...</span>
+                <canvas class="m-gizmo" id="m-gizmo-1" width="54" height="54"></canvas>
+                <div class="m-stage-load" id="m-load-1" hidden><div class="m-spinner"></div><span>Đang tải 3D...</span></div>
+              </div>
+            </article>
+
+            <!-- PANE 2 -->
+            <article class="m-pane" id="m-pane-2">
+              <header class="m-pane-head">
+                <span class="m-pane-tag" id="m-pane-label-2">03 • CBCT</span>
+                <select class="m-pane-select" data-m-pane-sel="2" aria-label="Chọn model khung 3"></select>
+                <button type="button" class="m-mini-btn" data-m-pane-reset="2" title="Reset khung 3">↻</button>
+              </header>
+              <div class="m-canvas-wrap" id="m-stage-2">
+                <span class="m-hud-badge" id="m-badge-2">Đang tải...</span>
+                <canvas class="m-gizmo" id="m-gizmo-2" width="54" height="54"></canvas>
+                <div class="m-stage-load" id="m-load-2" hidden><div class="m-spinner"></div><span>Đang tải 3D...</span></div>
+              </div>
+            </article>
+          </div>
+
+          <!-- TOUCH PRESET RAIL -->
+          <div class="m-rail" aria-label="Góc nhìn và công cụ">
+            <button type="button" class="m-rail-btn" data-m-preset="front">Thẳng</button>
+            <button type="button" class="m-rail-btn" data-m-preset="right">Phải</button>
+            <button type="button" class="m-rail-btn" data-m-preset="left">Trái</button>
+            <button type="button" class="m-rail-btn" data-m-preset="top">Nhai</button>
+            <button type="button" class="m-rail-btn" data-m-preset="iso">3/4</button>
+            <span class="m-rail-sep"></span>
+            <button type="button" class="m-rail-btn" id="m-btn-shade" title="Đổi vật liệu">Thực tế</button>
+            <button type="button" class="m-rail-btn active" id="m-btn-sync" title="Đồng bộ xoay">🔗 Sync</button>
+            <button type="button" class="m-rail-btn" id="m-btn-autorotate" title="Tự xoay">↻ Xoay</button>
+            <button type="button" class="m-rail-btn" id="m-btn-slice" title="Cắt lát 3D">✂ Cắt</button>
+            <button type="button" class="m-rail-btn" id="m-btn-reset" title="Đặt lại camera">⌂ Reset</button>
+          </div>
+
+          <!-- COMPACT TOUCH SLICE POPOVER -->
+          <div class="m-slice-popover" id="m-slice-popover" hidden>
+            <div class="m-slice-head">
+              <strong>Cắt lát mặt phẳng (Slice)</strong>
+              <button type="button" class="m-mini-btn" id="m-clip-close">✕</button>
+            </div>
+            <div class="m-slice-row">
+              <button type="button" class="m-chip" data-m-clip-axis="x">Trục X</button>
+              <button type="button" class="m-chip active" data-m-clip-axis="y">Trục Y</button>
+              <button type="button" class="m-chip" data-m-clip-axis="z">Trục Z</button>
+              <label class="m-check-row" style="margin-left:auto;">
+                <input type="checkbox" id="m-clip-enable" />
+                <span>Bật</span>
+              </label>
+            </div>
+            <input type="range" id="m-clip-offset" min="-1.1" max="1.1" step="0.04" value="0" />
+          </div>
+        </div>
+
+        <!-- COLLAPSIBLE BOTTOM CLINICAL QUICK BAR -->
+        <div class="m-info-sheet" id="m-info-sheet">
+          <button type="button" class="m-info-toggle" id="m-info-toggle">
+            <span class="m-info-badge" id="m-info-title">Case #001 • VH-2025-001</span>
+            <span class="m-info-diag" id="m-info-diag">Đang tải chẩn đoán...</span>
+            <span class="m-info-arrow" id="m-info-arrow">▲</span>
+          </button>
+          <div class="m-info-body" id="m-info-body" hidden>
+            <div class="m-enc-strip" id="m-encounter-pills"></div>
+            <div class="m-findings-row" id="m-findings-chips"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: IPAD SPLIT-VIEW PATIENTS -->
+      <section class="m-view" id="m-view-patients" data-view="patients">
+        <div class="m-split">
+          <div class="m-split-list">
+            <div class="m-list-head">
+              <input type="search" id="m-pat-search" class="m-input" placeholder="Tìm mã ca, chẩn đoán..." />
+              <div class="m-filter-row" id="m-pat-filters">
+                <button type="button" class="m-chip active" data-m-pfilter="all">Tất cả</button>
+                <button type="button" class="m-chip" data-m-pfilter="Complete">Complete</button>
+                <button type="button" class="m-chip" data-m-pfilter="In Progress">In Progress</button>
+                <button type="button" class="m-chip" data-m-pfilter="Follow-up">Follow-up</button>
+              </div>
+            </div>
+            <div class="m-pat-scroll" id="m-patient-list"></div>
+          </div>
+          <div class="m-split-detail" id="m-patient-detail"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: CLINICAL MEDIA & CBCT MPR -->
+      <section class="m-view" id="m-view-media" data-view="media">
+        <div class="m-media-head">
+          <div class="m-filter-row" id="m-media-filters">
+            <button type="button" class="m-chip active" data-m-media-cat="all">Tất cả</button>
+            <button type="button" class="m-chip" data-m-media-cat="image">Ảnh lâm sàng</button>
+            <button type="button" class="m-chip" data-m-media-cat="xray">Phim X-Quang</button>
+            <button type="button" class="m-chip" data-m-media-cat="video">Video</button>
+            <button type="button" class="m-chip" data-m-media-cat="mpr">CBCT MPR</button>
+          </div>
+        </div>
+        <div class="m-media-scroll">
+          <div class="m-card m-mpr-card" id="m-mpr-section">
+            <div class="m-mpr-top">
+              <div>
+                <strong>CBCT 3-Mặt phẳng (Axial • Coronal • Sagittal)</strong>
+                <small>Kéo thanh trượt bằng ngón tay để khảo sát lát cắt giải phẫu</small>
+              </div>
+              <span class="m-badge">DICOM MPR Demo</span>
+            </div>
+            <div class="m-mpr-grid">
+              <div class="m-mpr-pane">
+                <canvas id="m-mpr-axial" width="240" height="200"></canvas>
+                <label><span>Axial</span><input type="range" id="m-rng-axial" min="0.05" max="0.95" step="0.02" value="0.52" /></label>
+              </div>
+              <div class="m-mpr-pane">
+                <canvas id="m-mpr-coronal" width="240" height="200"></canvas>
+                <label><span>Coronal</span><input type="range" id="m-rng-coronal" min="0.05" max="0.95" step="0.02" value="0.48" /></label>
+              </div>
+              <div class="m-mpr-pane">
+                <canvas id="m-mpr-sagittal" width="240" height="200"></canvas>
+                <label><span>Sagittal</span><input type="range" id="m-rng-sagittal" min="0.05" max="0.95" step="0.02" value="0.50" /></label>
+              </div>
+            </div>
+          </div>
+          <div class="m-media-grid" id="m-media-grid"></div>
+        </div>
+      </section>
+
+      <!-- TAB 4: CHAIRSIDE CAMERA & FILE UPLOAD -->
+      <section class="m-view" id="m-view-capture" data-view="capture">
+        <div class="m-scroll-pad">
+          <div class="m-card m-cap-card" id="m-capture-card">
+            <div class="m-cap-head">
+              <div>
+                <strong>Tải dữ liệu nhanh từ iPad / Mobile</strong>
+                <p id="m-cap-patient-badge">Ca đang chọn: VH-2025-001</p>
+              </div>
+              <span class="m-badge" id="m-cap-role-pill">Admin</span>
+            </div>
+
+            <div id="m-cap-readonly" class="m-err-box" hidden>
+              Tài khoản Viewer chỉ có quyền xem. Vui lòng đăng nhập tài khoản Bác sĩ hoặc Admin để chụp ảnh / tải file lên hồ sơ.
+            </div>
+
+            <div id="m-cap-controls" class="m-cap-controls">
+              <div class="m-cap-form-grid">
+                <label class="m-field">
+                  <span>Loại dữ liệu / Góc chụp</span>
+                  <select id="m-cap-slot">
+                    <option value="photo-front">Ảnh ngoài mặt Chính diện (.JPG/.PNG)</option>
+                    <option value="photo-profile">Ảnh mặt bên / Nghiêng 90° (.JPG/.PNG)</option>
+                    <option value="photo-intra">Ảnh trong miệng / Khớp cắn (.JPG/.PNG)</option>
+                    <option value="xray">Phim OPG / Lateral Ceph (.JPG/.PNG)</option>
+                    <option value="facial">3D Facial Scan (.GLB/.OBJ/.STL)</option>
+                    <option value="ios-upper">IOS Hàm trên (.PLY/.STL)</option>
+                    <option value="ios-lower">IOS Hàm dưới (.PLY/.STL)</option>
+                    <option value="cbct">CBCT Xương hàm (.STL)</option>
+                    <option value="video">Video lâm sàng (.MP4/.MOV)</option>
+                  </select>
+                </label>
+                <label class="m-field">
+                  <span>Mốc khám (Encounter)</span>
+                  <select id="m-cap-encounter"></select>
+                </label>
+              </div>
+
+              <div class="m-cap-actions">
+                <button type="button" class="m-cap-btn m-cap-cam" id="m-btn-camera">
+                  <span class="m-cap-ico">📷</span>
+                  <strong>Chụp ảnh ngay bằng Camera</strong>
+                  <small>Mở trực tiếp camera sau iPad / iPhone</small>
+                </button>
+                <button type="button" class="m-cap-btn" id="m-btn-files">
+                  <span class="m-cap-ico">📁</span>
+                  <strong>Chọn File từ Files / iCloud</strong>
+                  <small>.STL, .PLY, .GLB, .OBJ, Ảnh, Video, PDF</small>
+                </button>
+                <button type="button" class="m-cap-btn" id="m-btn-zip">
+                  <span class="m-cap-ico">🗜</span>
+                  <strong>Nhập gói Scaniverse / .ZIP</strong>
+                  <small>Tự phân loại hàng loạt theo thư mục</small>
+                </button>
+              </div>
+
+              <input type="file" id="m-inp-camera" accept="image/*" capture="environment" hidden />
+              <input type="file" id="m-inp-files" accept=".stl,.ply,.obj,.glb,.gltf,.png,.jpg,.jpeg,.webp,.mp4,.webm,.mov,.pdf" multiple hidden />
+              <input type="file" id="m-inp-zip" accept=".zip" hidden />
+
+              <div class="m-prog-wrap" id="m-cap-prog-wrap" hidden>
+                <div class="m-prog-bar"><div id="m-cap-prog-fill"></div></div>
+                <span id="m-cap-status">Đang tải lên...</span>
+              </div>
+
+              <div class="m-cap-recent" id="m-cap-recent"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: SETTINGS, QR LAN SHARE, DESKTOP SWITCH & ACCOUNT -->
+      <section class="m-view" id="m-view-settings" data-view="settings">
+        <div class="m-scroll-pad">
+          <div class="m-settings-grid">
+            <div class="m-card">
+              <div class="m-profile-hero">
+                <div class="m-avatar m-avatar-lg" id="m-set-avatar">HT</div>
+                <div style="flex:1;min-width:0;">
+                  <strong id="m-set-name" style="font-size:16px;display:block;">Dr. Hieu Truong</strong>
+                  <span id="m-set-user" style="font-size:12px;color:var(--m-muted);">@admin</span>
+                </div>
+                <span class="m-badge" id="m-set-role">Admin</span>
+              </div>
+
+              <div class="m-set-block">
+                <strong>Giao diện Sáng / Tối</strong>
+                <div class="m-filter-row" style="margin-top:8px;">
+                  <button type="button" class="m-chip" data-m-set-theme="dark">🌙 Tối (Phòng đọc phim)</button>
+                  <button type="button" class="m-chip" data-m-set-theme="light">☀ Sáng (Phòng khám sáng)</button>
+                </div>
+              </div>
+
+              <div class="m-set-block">
+                <strong>Cài lên màn hình chính iPad (PWA)</strong>
+                <p style="margin:6px 0 0;font-size:12.5px;color:var(--m-muted);line-height:1.45;">
+                  Trên Safari iPad: chạm nút <strong>Chia sẻ (Share ↑)</strong> → chọn <strong>Thêm vào MH chính (Add to Home Screen)</strong> để mở toàn màn hình như ứng dụng riêng.
+                </p>
+              </div>
+
+              <div class="m-set-actions">
+                <a href="./?view=desktop" class="m-btn-ghost" id="m-btn-go-desktop">🖥 Mở bản Desktop đầy đủ</a>
+                <button type="button" class="m-btn-danger" id="m-logout-btn">⎋ Đăng xuất</button>
+              </div>
+            </div>
+
+            <div class="m-card">
+              <strong>QR Mở nhanh trên iPad / Điện thoại khác</strong>
+              <p style="margin:4px 0 10px;font-size:12px;color:var(--m-muted);">Quét bằng Camera iPad để mở đúng ca bệnh đang xem.</p>
+              <div class="m-filter-row">
+                <button type="button" class="m-chip active" id="m-qr-mode-lan">Wi-Fi nội bộ (LAN)</button>
+                <button type="button" class="m-chip" id="m-qr-mode-pub">Internet (Cloud / Tunnel)</button>
+              </div>
+              <div class="m-qr-box" id="m-qr-svg"></div>
+              <div class="m-qr-url" id="m-qr-url">http://localhost:8123/ipad</div>
+              <button type="button" class="m-btn-primary" id="m-qr-copy" style="width:100%;">Sao chép link iPad</button>
+            </div>
+
+            <form class="m-card m-form" id="m-cp-form">
+              <strong>Đổi mật khẩu tài khoản</strong>
+              <label class="m-field">
+                <span>Mật khẩu hiện tại</span>
+                <input type="password" id="m-cp-cur" required />
+              </label>
+              <label class="m-field">
+                <span>Mật khẩu mới (≥ 6 ký tự)</span>
+                <input type="password" id="m-cp-new" minlength="6" required />
+              </label>
+              <button type="submit" class="m-btn-ghost">Cập nhật mật khẩu</button>
+            </form>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- IPADOS BOTTOM TAB BAR -->
+    <nav class="m-tabbar" id="m-tabbar" aria-label="Điều hướng chính iPad">
+      <button type="button" class="m-tab active" data-m-tab="3d">
+        <img src="./assets/icons/png/ios-model.png" alt="" />
+        <span>3D Studio</span>
+      </button>
+      <button type="button" class="m-tab" data-m-tab="patients">
+        <img src="./assets/icons/png/patient-info-id.png" alt="" />
+        <span>Bệnh nhân</span>
+      </button>
+      <button type="button" class="m-tab" data-m-tab="media">
+        <img src="./assets/icons/png/medical-history-case.png" alt="" />
+        <span>Ảnh &amp; MPR</span>
+      </button>
+      <button type="button" class="m-tab" data-m-tab="capture">
+        <img src="./assets/icons/png/cloud-sync-and-backup.png" alt="" />
+        <span>Tải lên</span>
+      </button>
+      <button type="button" class="m-tab" data-m-tab="settings">
+        <img src="./assets/icons/png/digital-case-summary.png" alt="" />
+        <span>Cài đặt</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- FULLSCREEN MEDIA & GUIDE LIGHTBOX MODAL -->
+  <div class="m-modal" id="m-media-modal" hidden>
+    <div class="m-modal-backdrop" id="m-modal-close-bg"></div>
+    <div class="m-modal-sheet">
+      <div class="m-modal-head">
+        <div>
+          <small id="m-modal-sub">MEDIA</small>
+          <h3 id="m-modal-title">Chi tiết</h3>
+        </div>
+        <button type="button" class="m-icon-btn" id="m-modal-close">✕</button>
+      </div>
+      <div class="m-modal-body" id="m-modal-body"></div>
+    </div>
+  </div>
+
+  <div class="m-toast-stack" id="m-toast-stack" aria-live="polite"></div>
+
+  <script type="module" src="./ipad.js"></script>
+</body>
+</html>

@@ -1,0 +1,2037 @@
+{
+  "name": "MMCR 3D Dental HD Icon Pack",
+  "version": "2.0.0",
+  "total": 104,
+  "categories": [
+    {
+      "id": "core-clinical-media",
+      "label": "Core Clinical Media"
+    },
+    {
+      "id": "3d-scans-and-models",
+      "label": "3D Scans & Models"
+    },
+    {
+      "id": "patient-avatar-and-records",
+      "label": "Patient Avatar & Records"
+    },
+    {
+      "id": "followup-and-occlusion",
+      "label": "Follow-up & Occlusion"
+    },
+    {
+      "id": "radiography-and-photography",
+      "label": "Radiography & Photography"
+    },
+    {
+      "id": "ai-and-treatment-tools",
+      "label": "AI & Treatment Tools"
+    },
+    {
+      "id": "dental-arch-analysis",
+      "label": "Dental Arch Analysis"
+    },
+    {
+      "id": "maxillofacial-surgery-and-vsp",
+      "label": "Maxillofacial Surgery & VSP"
+    },
+    {
+      "id": "oral-surgery-and-impacted-teeth",
+      "label": "Oral Surgery & Impacted Teeth"
+    },
+    {
+      "id": "prosthodontics-and-restorative",
+      "label": "Prosthodontics & Restorative"
+    },
+    {
+      "id": "endodontics-and-periodontics",
+      "label": "Endodontics & Periodontics"
+    },
+    {
+      "id": "3d-viewer-and-mesh-tools",
+      "label": "3D Viewer & Mesh Tools"
+    },
+    {
+      "id": "clinic-workflow-and-ui",
+      "label": "Clinic Workflow & UI"
+    }
+  ],
+  "icons": [
+    {
+      "index": 1,
+      "slug": "facial-photo-front",
+      "label": "Facial Photo Front",
+      "category": "core-clinical-media",
+      "categoryLabel": "Core Clinical Media",
+      "folder": "01_Core_Clinical_Media",
+      "png": "png/facial-photo-front.png",
+      "ico": "ico/facial-photo-front.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 2,
+      "slug": "facial-photo-profile",
+      "label": "Facial Photo Profile",
+      "category": "core-clinical-media",
+      "categoryLabel": "Core Clinical Media",
+      "folder": "01_Core_Clinical_Media",
+      "png": "png/facial-photo-profile.png",
+      "ico": "ico/facial-photo-profile.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 3,
+      "slug": "intraoral-frontal",
+      "label": "Intraoral Frontal",
+      "category": "core-clinical-media",
+      "categoryLabel": "Core Clinical Media",
+      "folder": "01_Core_Clinical_Media",
+      "png": "png/intraoral-frontal.png",
+      "ico": "ico/intraoral-frontal.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 4,
+      "slug": "occlusal-view-upper-lower",
+      "label": "Occlusal View Upper Lower",
+      "category": "core-clinical-media",
+      "categoryLabel": "Core Clinical Media",
+      "folder": "01_Core_Clinical_Media",
+      "png": "png/occlusal-view-upper-lower.png",
+      "ico": "ico/occlusal-view-upper-lower.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 5,
+      "slug": "lateral-cephalogram",
+      "label": "Lateral Cephalogram",
+      "category": "core-clinical-media",
+      "categoryLabel": "Core Clinical Media",
+      "folder": "01_Core_Clinical_Media",
+      "png": "png/lateral-cephalogram.png",
+      "ico": "ico/lateral-cephalogram.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 6,
+      "slug": "panoramic-opg",
+      "label": "Panoramic OPG",
+      "category": "core-clinical-media",
+      "categoryLabel": "Core Clinical Media",
+      "folder": "01_Core_Clinical_Media",
+      "png": "png/panoramic-opg.png",
+      "ico": "ico/panoramic-opg.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 7,
+      "slug": "digital-case-summary",
+      "label": "Digital Case Summary",
+      "category": "core-clinical-media",
+      "categoryLabel": "Core Clinical Media",
+      "folder": "01_Core_Clinical_Media",
+      "png": "png/digital-case-summary.png",
+      "ico": "ico/digital-case-summary.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 8,
+      "slug": "video-analysis",
+      "label": "Video Analysis",
+      "category": "core-clinical-media",
+      "categoryLabel": "Core Clinical Media",
+      "folder": "01_Core_Clinical_Media",
+      "png": "png/video-analysis.png",
+      "ico": "ico/video-analysis.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 9,
+      "slug": "3d-facial-scan",
+      "label": "3D Facial Scan",
+      "category": "3d-scans-and-models",
+      "categoryLabel": "3D Scans & Models",
+      "folder": "02_3D_Scans_and_Models",
+      "png": "png/3d-facial-scan.png",
+      "ico": "ico/3d-facial-scan.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 10,
+      "slug": "intraoral-scan",
+      "label": "Intraoral Scan",
+      "category": "3d-scans-and-models",
+      "categoryLabel": "3D Scans & Models",
+      "folder": "02_3D_Scans_and_Models",
+      "png": "png/intraoral-scan.png",
+      "ico": "ico/intraoral-scan.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 11,
+      "slug": "cbct-cone-beam-ct",
+      "label": "CBCT Cone Beam CT",
+      "category": "3d-scans-and-models",
+      "categoryLabel": "3D Scans & Models",
+      "folder": "02_3D_Scans_and_Models",
+      "png": "png/cbct-cone-beam-ct.png",
+      "ico": "ico/cbct-cone-beam-ct.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 12,
+      "slug": "exocad-view",
+      "label": "Exocad View",
+      "category": "3d-scans-and-models",
+      "categoryLabel": "3D Scans & Models",
+      "folder": "02_3D_Scans_and_Models",
+      "png": "png/exocad-view.png",
+      "ico": "ico/exocad-view.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 13,
+      "slug": "ios-model",
+      "label": "IOS Model",
+      "category": "3d-scans-and-models",
+      "categoryLabel": "3D Scans & Models",
+      "folder": "02_3D_Scans_and_Models",
+      "png": "png/ios-model.png",
+      "ico": "ico/ios-model.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 14,
+      "slug": "cephalometric-analysis",
+      "label": "Cephalometric Analysis",
+      "category": "3d-scans-and-models",
+      "categoryLabel": "3D Scans & Models",
+      "folder": "02_3D_Scans_and_Models",
+      "png": "png/cephalometric-analysis.png",
+      "ico": "ico/cephalometric-analysis.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 15,
+      "slug": "video-analysis-smile-arc",
+      "label": "Video Analysis Smile Arc",
+      "category": "3d-scans-and-models",
+      "categoryLabel": "3D Scans & Models",
+      "folder": "02_3D_Scans_and_Models",
+      "png": "png/video-analysis-smile-arc.png",
+      "ico": "ico/video-analysis-smile-arc.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 16,
+      "slug": "patient-twin-vision",
+      "label": "Patient Twin Vision",
+      "category": "3d-scans-and-models",
+      "categoryLabel": "3D Scans & Models",
+      "folder": "02_3D_Scans_and_Models",
+      "png": "png/patient-twin-vision.png",
+      "ico": "ico/patient-twin-vision.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 17,
+      "slug": "female-patient-avatar-3d",
+      "label": "Female Patient Avatar 3D",
+      "category": "patient-avatar-and-records",
+      "categoryLabel": "Patient Avatar & Records",
+      "folder": "03_Patient_Avatar_and_Records",
+      "png": "png/female-patient-avatar-3d.png",
+      "ico": "ico/female-patient-avatar-3d.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 18,
+      "slug": "male-patient-avatar-3d",
+      "label": "Male Patient Avatar 3D",
+      "category": "patient-avatar-and-records",
+      "categoryLabel": "Patient Avatar & Records",
+      "folder": "03_Patient_Avatar_and_Records",
+      "png": "png/male-patient-avatar-3d.png",
+      "ico": "ico/male-patient-avatar-3d.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 19,
+      "slug": "generic-patient-3d-hologram",
+      "label": "Generic Patient 3D Hologram",
+      "category": "patient-avatar-and-records",
+      "categoryLabel": "Patient Avatar & Records",
+      "folder": "03_Patient_Avatar_and_Records",
+      "png": "png/generic-patient-3d-hologram.png",
+      "ico": "ico/generic-patient-3d-hologram.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 20,
+      "slug": "anatomy-and-bone-avatar-3d",
+      "label": "Anatomy And Bone Avatar 3D",
+      "category": "patient-avatar-and-records",
+      "categoryLabel": "Patient Avatar & Records",
+      "folder": "03_Patient_Avatar_and_Records",
+      "png": "png/anatomy-and-bone-avatar-3d.png",
+      "ico": "ico/anatomy-and-bone-avatar-3d.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 21,
+      "slug": "patient-info-id",
+      "label": "Patient Info ID",
+      "category": "patient-avatar-and-records",
+      "categoryLabel": "Patient Avatar & Records",
+      "folder": "03_Patient_Avatar_and_Records",
+      "png": "png/patient-info-id.png",
+      "ico": "ico/patient-info-id.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 22,
+      "slug": "case-timeline",
+      "label": "Case Timeline",
+      "category": "patient-avatar-and-records",
+      "categoryLabel": "Patient Avatar & Records",
+      "folder": "03_Patient_Avatar_and_Records",
+      "png": "png/case-timeline.png",
+      "ico": "ico/case-timeline.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 23,
+      "slug": "medical-history-case",
+      "label": "Medical History Case",
+      "category": "patient-avatar-and-records",
+      "categoryLabel": "Patient Avatar & Records",
+      "folder": "03_Patient_Avatar_and_Records",
+      "png": "png/medical-history-case.png",
+      "ico": "ico/medical-history-case.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 24,
+      "slug": "complete-status",
+      "label": "Complete Status",
+      "category": "patient-avatar-and-records",
+      "categoryLabel": "Patient Avatar & Records",
+      "folder": "03_Patient_Avatar_and_Records",
+      "png": "png/complete-status.png",
+      "ico": "ico/complete-status.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 25,
+      "slug": "social-smile-followup",
+      "label": "Social Smile Followup",
+      "category": "followup-and-occlusion",
+      "categoryLabel": "Follow-up & Occlusion",
+      "folder": "04_Followup_and_Occlusion",
+      "png": "png/social-smile-followup.png",
+      "ico": "ico/social-smile-followup.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 26,
+      "slug": "dynamic-occlusion-smile-arc",
+      "label": "Dynamic Occlusion Smile Arc",
+      "category": "followup-and-occlusion",
+      "categoryLabel": "Follow-up & Occlusion",
+      "folder": "04_Followup_and_Occlusion",
+      "png": "png/dynamic-occlusion-smile-arc.png",
+      "ico": "ico/dynamic-occlusion-smile-arc.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 27,
+      "slug": "followup-jaw-excursion-video",
+      "label": "Followup Jaw Excursion Video",
+      "category": "followup-and-occlusion",
+      "categoryLabel": "Follow-up & Occlusion",
+      "folder": "04_Followup_and_Occlusion",
+      "png": "png/followup-jaw-excursion-video.png",
+      "ico": "ico/followup-jaw-excursion-video.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 28,
+      "slug": "anterior-crossbite-view",
+      "label": "Anterior Crossbite View",
+      "category": "followup-and-occlusion",
+      "categoryLabel": "Follow-up & Occlusion",
+      "folder": "04_Followup_and_Occlusion",
+      "png": "png/anterior-crossbite-view.png",
+      "ico": "ico/anterior-crossbite-view.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 29,
+      "slug": "maxillary-arch-mirror",
+      "label": "Maxillary Arch Mirror",
+      "category": "followup-and-occlusion",
+      "categoryLabel": "Follow-up & Occlusion",
+      "folder": "04_Followup_and_Occlusion",
+      "png": "png/maxillary-arch-mirror.png",
+      "ico": "ico/maxillary-arch-mirror.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 30,
+      "slug": "mandibular-arch-mirror",
+      "label": "Mandibular Arch Mirror",
+      "category": "followup-and-occlusion",
+      "categoryLabel": "Follow-up & Occlusion",
+      "folder": "04_Followup_and_Occlusion",
+      "png": "png/mandibular-arch-mirror.png",
+      "ico": "ico/mandibular-arch-mirror.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 31,
+      "slug": "structured-planning-note",
+      "label": "Structured Planning Note",
+      "category": "followup-and-occlusion",
+      "categoryLabel": "Follow-up & Occlusion",
+      "folder": "04_Followup_and_Occlusion",
+      "png": "png/structured-planning-note.png",
+      "ico": "ico/structured-planning-note.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 32,
+      "slug": "post-setup-evaluation",
+      "label": "Post Setup Evaluation",
+      "category": "followup-and-occlusion",
+      "categoryLabel": "Follow-up & Occlusion",
+      "folder": "04_Followup_and_Occlusion",
+      "png": "png/post-setup-evaluation.png",
+      "ico": "ico/post-setup-evaluation.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 33,
+      "slug": "panoramic-opg-v2",
+      "label": "Panoramic OPG V2",
+      "category": "radiography-and-photography",
+      "categoryLabel": "Radiography & Photography",
+      "folder": "05_Radiography_and_Photography",
+      "png": "png/panoramic-opg-v2.png",
+      "ico": "ico/panoramic-opg-v2.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 34,
+      "slug": "lateral-cephalogram-v2",
+      "label": "Lateral Cephalogram V2",
+      "category": "radiography-and-photography",
+      "categoryLabel": "Radiography & Photography",
+      "folder": "05_Radiography_and_Photography",
+      "png": "png/lateral-cephalogram-v2.png",
+      "ico": "ico/lateral-cephalogram-v2.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 35,
+      "slug": "pa-cephalogram",
+      "label": "PA Cephalogram",
+      "category": "radiography-and-photography",
+      "categoryLabel": "Radiography & Photography",
+      "folder": "05_Radiography_and_Photography",
+      "png": "png/pa-cephalogram.png",
+      "ico": "ico/pa-cephalogram.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 36,
+      "slug": "cbct-3d-scan",
+      "label": "CBCT 3D Scan",
+      "category": "radiography-and-photography",
+      "categoryLabel": "Radiography & Photography",
+      "folder": "05_Radiography_and_Photography",
+      "png": "png/cbct-3d-scan.png",
+      "ico": "ico/cbct-3d-scan.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 37,
+      "slug": "frontal-facial-photo-camera",
+      "label": "Frontal Facial Photo Camera",
+      "category": "radiography-and-photography",
+      "categoryLabel": "Radiography & Photography",
+      "folder": "05_Radiography_and_Photography",
+      "png": "png/frontal-facial-photo-camera.png",
+      "ico": "ico/frontal-facial-photo-camera.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 38,
+      "slug": "profile-facial-photo-camera",
+      "label": "Profile Facial Photo Camera",
+      "category": "radiography-and-photography",
+      "categoryLabel": "Radiography & Photography",
+      "folder": "05_Radiography_and_Photography",
+      "png": "png/profile-facial-photo-camera.png",
+      "ico": "ico/profile-facial-photo-camera.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 39,
+      "slug": "intraoral-occlusal-photo",
+      "label": "Intraoral Occlusal Photo",
+      "category": "radiography-and-photography",
+      "categoryLabel": "Radiography & Photography",
+      "folder": "05_Radiography_and_Photography",
+      "png": "png/intraoral-occlusal-photo.png",
+      "ico": "ico/intraoral-occlusal-photo.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 40,
+      "slug": "intraoral-frontal-photo",
+      "label": "Intraoral Frontal Photo",
+      "category": "radiography-and-photography",
+      "categoryLabel": "Radiography & Photography",
+      "folder": "05_Radiography_and_Photography",
+      "png": "png/intraoral-frontal-photo.png",
+      "ico": "ico/intraoral-frontal-photo.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 41,
+      "slug": "diagnostic-ai-analyze",
+      "label": "Diagnostic AI Analyze",
+      "category": "ai-and-treatment-tools",
+      "categoryLabel": "AI & Treatment Tools",
+      "folder": "06_AI_and_Treatment_Tools",
+      "png": "png/diagnostic-ai-analyze.png",
+      "ico": "ico/diagnostic-ai-analyze.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 42,
+      "slug": "treatment-planning-3d",
+      "label": "Treatment Planning 3D",
+      "category": "ai-and-treatment-tools",
+      "categoryLabel": "AI & Treatment Tools",
+      "folder": "06_AI_and_Treatment_Tools",
+      "png": "png/treatment-planning-3d.png",
+      "ico": "ico/treatment-planning-3d.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 43,
+      "slug": "treatment-outcome-simulation",
+      "label": "Treatment Outcome Simulation",
+      "category": "ai-and-treatment-tools",
+      "categoryLabel": "AI & Treatment Tools",
+      "folder": "06_AI_and_Treatment_Tools",
+      "png": "png/treatment-outcome-simulation.png",
+      "ico": "ico/treatment-outcome-simulation.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 44,
+      "slug": "dicom-slices-viewer",
+      "label": "DICOM Slices Viewer",
+      "category": "ai-and-treatment-tools",
+      "categoryLabel": "AI & Treatment Tools",
+      "folder": "06_AI_and_Treatment_Tools",
+      "png": "png/dicom-slices-viewer.png",
+      "ico": "ico/dicom-slices-viewer.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 45,
+      "slug": "orthodontic-bracket-braces",
+      "label": "Orthodontic Bracket Braces",
+      "category": "ai-and-treatment-tools",
+      "categoryLabel": "AI & Treatment Tools",
+      "folder": "06_AI_and_Treatment_Tools",
+      "png": "png/orthodontic-bracket-braces.png",
+      "ico": "ico/orthodontic-bracket-braces.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 46,
+      "slug": "dental-implant-3d",
+      "label": "Dental Implant 3D",
+      "category": "ai-and-treatment-tools",
+      "categoryLabel": "AI & Treatment Tools",
+      "folder": "06_AI_and_Treatment_Tools",
+      "png": "png/dental-implant-3d.png",
+      "ico": "ico/dental-implant-3d.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 47,
+      "slug": "jaw-joint-tmj-analysis",
+      "label": "Jaw Joint TMJ Analysis",
+      "category": "ai-and-treatment-tools",
+      "categoryLabel": "AI & Treatment Tools",
+      "folder": "06_AI_and_Treatment_Tools",
+      "png": "png/jaw-joint-tmj-analysis.png",
+      "ico": "ico/jaw-joint-tmj-analysis.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 48,
+      "slug": "export-and-share-case",
+      "label": "Export And Share Case",
+      "category": "ai-and-treatment-tools",
+      "categoryLabel": "AI & Treatment Tools",
+      "folder": "06_AI_and_Treatment_Tools",
+      "png": "png/export-and-share-case.png",
+      "ico": "ico/export-and-share-case.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 49,
+      "slug": "dental-arch-view",
+      "label": "Dental Arch View",
+      "category": "dental-arch-analysis",
+      "categoryLabel": "Dental Arch Analysis",
+      "folder": "07_Dental_Arch_Analysis",
+      "png": "png/dental-arch-view.png",
+      "ico": "ico/dental-arch-view.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 50,
+      "slug": "maxillary-arch-upper",
+      "label": "Maxillary Arch Upper",
+      "category": "dental-arch-analysis",
+      "categoryLabel": "Dental Arch Analysis",
+      "folder": "07_Dental_Arch_Analysis",
+      "png": "png/maxillary-arch-upper.png",
+      "ico": "ico/maxillary-arch-upper.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 51,
+      "slug": "mandibular-arch-lower",
+      "label": "Mandibular Arch Lower",
+      "category": "dental-arch-analysis",
+      "categoryLabel": "Dental Arch Analysis",
+      "folder": "07_Dental_Arch_Analysis",
+      "png": "png/mandibular-arch-lower.png",
+      "ico": "ico/mandibular-arch-lower.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 52,
+      "slug": "narrow-dental-arch",
+      "label": "Narrow Dental Arch",
+      "category": "dental-arch-analysis",
+      "categoryLabel": "Dental Arch Analysis",
+      "folder": "07_Dental_Arch_Analysis",
+      "png": "png/narrow-dental-arch.png",
+      "ico": "ico/narrow-dental-arch.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 53,
+      "slug": "wide-normal-arch",
+      "label": "Wide Normal Arch",
+      "category": "dental-arch-analysis",
+      "categoryLabel": "Dental Arch Analysis",
+      "folder": "07_Dental_Arch_Analysis",
+      "png": "png/wide-normal-arch.png",
+      "ico": "ico/wide-normal-arch.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 54,
+      "slug": "archwire-insertion",
+      "label": "Archwire Insertion",
+      "category": "dental-arch-analysis",
+      "categoryLabel": "Dental Arch Analysis",
+      "folder": "07_Dental_Arch_Analysis",
+      "png": "png/archwire-insertion.png",
+      "ico": "ico/archwire-insertion.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 55,
+      "slug": "dental-crowding",
+      "label": "Dental Crowding",
+      "category": "dental-arch-analysis",
+      "categoryLabel": "Dental Arch Analysis",
+      "folder": "07_Dental_Arch_Analysis",
+      "png": "png/dental-crowding.png",
+      "ico": "ico/dental-crowding.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 56,
+      "slug": "arch-expansion-expander",
+      "label": "Arch Expansion Expander",
+      "category": "dental-arch-analysis",
+      "categoryLabel": "Dental Arch Analysis",
+      "folder": "07_Dental_Arch_Analysis",
+      "png": "png/arch-expansion-expander.png",
+      "ico": "ico/arch-expansion-expander.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 57,
+      "slug": "orthognathic-surgery",
+      "label": "Orthognathic Surgery",
+      "category": "maxillofacial-surgery-and-vsp",
+      "categoryLabel": "Maxillofacial Surgery & VSP",
+      "folder": "08_Maxillofacial_Surgery_and_VSP",
+      "png": "png/orthognathic-surgery.png",
+      "ico": "ico/orthognathic-surgery.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 58,
+      "slug": "le-fort-i-osteotomy",
+      "label": "Le Fort I Osteotomy",
+      "category": "maxillofacial-surgery-and-vsp",
+      "categoryLabel": "Maxillofacial Surgery & VSP",
+      "folder": "08_Maxillofacial_Surgery_and_VSP",
+      "png": "png/le-fort-i-osteotomy.png",
+      "ico": "ico/le-fort-i-osteotomy.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 59,
+      "slug": "bsso-mandible",
+      "label": "BSSO Mandible",
+      "category": "maxillofacial-surgery-and-vsp",
+      "categoryLabel": "Maxillofacial Surgery & VSP",
+      "folder": "08_Maxillofacial_Surgery_and_VSP",
+      "png": "png/bsso-mandible.png",
+      "ico": "ico/bsso-mandible.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 60,
+      "slug": "genioplasty-chin",
+      "label": "Genioplasty Chin",
+      "category": "maxillofacial-surgery-and-vsp",
+      "categoryLabel": "Maxillofacial Surgery & VSP",
+      "folder": "08_Maxillofacial_Surgery_and_VSP",
+      "png": "png/genioplasty-chin.png",
+      "ico": "ico/genioplasty-chin.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 61,
+      "slug": "virtual-surgical-plan",
+      "label": "Virtual Surgical Plan",
+      "category": "maxillofacial-surgery-and-vsp",
+      "categoryLabel": "Maxillofacial Surgery & VSP",
+      "folder": "08_Maxillofacial_Surgery_and_VSP",
+      "png": "png/virtual-surgical-plan.png",
+      "ico": "ico/virtual-surgical-plan.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 62,
+      "slug": "3d-surgical-splint",
+      "label": "3D Surgical Splint",
+      "category": "maxillofacial-surgery-and-vsp",
+      "categoryLabel": "Maxillofacial Surgery & VSP",
+      "folder": "08_Maxillofacial_Surgery_and_VSP",
+      "png": "png/3d-surgical-splint.png",
+      "ico": "ico/3d-surgical-splint.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 63,
+      "slug": "cleft-lip-and-palate",
+      "label": "Cleft Lip And Palate",
+      "category": "maxillofacial-surgery-and-vsp",
+      "categoryLabel": "Maxillofacial Surgery & VSP",
+      "folder": "08_Maxillofacial_Surgery_and_VSP",
+      "png": "png/cleft-lip-and-palate.png",
+      "ico": "ico/cleft-lip-and-palate.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 64,
+      "slug": "facial-trauma-plates",
+      "label": "Facial Trauma Plates",
+      "category": "maxillofacial-surgery-and-vsp",
+      "categoryLabel": "Maxillofacial Surgery & VSP",
+      "folder": "08_Maxillofacial_Surgery_and_VSP",
+      "png": "png/facial-trauma-plates.png",
+      "ico": "ico/facial-trauma-plates.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 65,
+      "slug": "impacted-wisdom-tooth",
+      "label": "Impacted Wisdom Tooth",
+      "category": "oral-surgery-and-impacted-teeth",
+      "categoryLabel": "Oral Surgery & Impacted Teeth",
+      "folder": "09_Oral_Surgery_and_Impacted_Teeth",
+      "png": "png/impacted-wisdom-tooth.png",
+      "ico": "ico/impacted-wisdom-tooth.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 66,
+      "slug": "tooth-extraction",
+      "label": "Tooth Extraction",
+      "category": "oral-surgery-and-impacted-teeth",
+      "categoryLabel": "Oral Surgery & Impacted Teeth",
+      "folder": "09_Oral_Surgery_and_Impacted_Teeth",
+      "png": "png/tooth-extraction.png",
+      "ico": "ico/tooth-extraction.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 67,
+      "slug": "bone-grafting",
+      "label": "Bone Grafting",
+      "category": "oral-surgery-and-impacted-teeth",
+      "categoryLabel": "Oral Surgery & Impacted Teeth",
+      "folder": "09_Oral_Surgery_and_Impacted_Teeth",
+      "png": "png/bone-grafting.png",
+      "ico": "ico/bone-grafting.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 68,
+      "slug": "sinus-lift",
+      "label": "Sinus Lift",
+      "category": "oral-surgery-and-impacted-teeth",
+      "categoryLabel": "Oral Surgery & Impacted Teeth",
+      "folder": "09_Oral_Surgery_and_Impacted_Teeth",
+      "png": "png/sinus-lift.png",
+      "ico": "ico/sinus-lift.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 69,
+      "slug": "apicoectomy",
+      "label": "Apicoectomy",
+      "category": "oral-surgery-and-impacted-teeth",
+      "categoryLabel": "Oral Surgery & Impacted Teeth",
+      "folder": "09_Oral_Surgery_and_Impacted_Teeth",
+      "png": "png/apicoectomy.png",
+      "ico": "ico/apicoectomy.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 70,
+      "slug": "cyst-lesion-3d",
+      "label": "Cyst Lesion 3D",
+      "category": "oral-surgery-and-impacted-teeth",
+      "categoryLabel": "Oral Surgery & Impacted Teeth",
+      "folder": "09_Oral_Surgery_and_Impacted_Teeth",
+      "png": "png/cyst-lesion-3d.png",
+      "ico": "ico/cyst-lesion-3d.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 71,
+      "slug": "nerve-tracing-ian",
+      "label": "Nerve Tracing IAN",
+      "category": "oral-surgery-and-impacted-teeth",
+      "categoryLabel": "Oral Surgery & Impacted Teeth",
+      "folder": "09_Oral_Surgery_and_Impacted_Teeth",
+      "png": "png/nerve-tracing-ian.png",
+      "ico": "ico/nerve-tracing-ian.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 72,
+      "slug": "soft-tissue-flap",
+      "label": "Soft Tissue Flap",
+      "category": "oral-surgery-and-impacted-teeth",
+      "categoryLabel": "Oral Surgery & Impacted Teeth",
+      "folder": "09_Oral_Surgery_and_Impacted_Teeth",
+      "png": "png/soft-tissue-flap.png",
+      "ico": "ico/soft-tissue-flap.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 73,
+      "slug": "dental-crown-zirconia",
+      "label": "Dental Crown Zirconia",
+      "category": "prosthodontics-and-restorative",
+      "categoryLabel": "Prosthodontics & Restorative",
+      "folder": "10_Prosthodontics_and_Restorative",
+      "png": "png/dental-crown-zirconia.png",
+      "ico": "ico/dental-crown-zirconia.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 74,
+      "slug": "dental-bridge",
+      "label": "Dental Bridge",
+      "category": "prosthodontics-and-restorative",
+      "categoryLabel": "Prosthodontics & Restorative",
+      "folder": "10_Prosthodontics_and_Restorative",
+      "png": "png/dental-bridge.png",
+      "ico": "ico/dental-bridge.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 75,
+      "slug": "porcelain-veneers",
+      "label": "Porcelain Veneers",
+      "category": "prosthodontics-and-restorative",
+      "categoryLabel": "Prosthodontics & Restorative",
+      "folder": "10_Prosthodontics_and_Restorative",
+      "png": "png/porcelain-veneers.png",
+      "ico": "ico/porcelain-veneers.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 76,
+      "slug": "full-denture",
+      "label": "Full Denture",
+      "category": "prosthodontics-and-restorative",
+      "categoryLabel": "Prosthodontics & Restorative",
+      "folder": "10_Prosthodontics_and_Restorative",
+      "png": "png/full-denture.png",
+      "ico": "ico/full-denture.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 77,
+      "slug": "inlay-onlay",
+      "label": "Inlay Onlay",
+      "category": "prosthodontics-and-restorative",
+      "categoryLabel": "Prosthodontics & Restorative",
+      "folder": "10_Prosthodontics_and_Restorative",
+      "png": "png/inlay-onlay.png",
+      "ico": "ico/inlay-onlay.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 78,
+      "slug": "shade-matching",
+      "label": "Shade Matching",
+      "category": "prosthodontics-and-restorative",
+      "categoryLabel": "Prosthodontics & Restorative",
+      "folder": "10_Prosthodontics_and_Restorative",
+      "png": "png/shade-matching.png",
+      "ico": "ico/shade-matching.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 79,
+      "slug": "digital-wax-up",
+      "label": "Digital Wax Up",
+      "category": "prosthodontics-and-restorative",
+      "categoryLabel": "Prosthodontics & Restorative",
+      "folder": "10_Prosthodontics_and_Restorative",
+      "png": "png/digital-wax-up.png",
+      "ico": "ico/digital-wax-up.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 80,
+      "slug": "cad-cam-milling",
+      "label": "CAD CAM Milling",
+      "category": "prosthodontics-and-restorative",
+      "categoryLabel": "Prosthodontics & Restorative",
+      "folder": "10_Prosthodontics_and_Restorative",
+      "png": "png/cad-cam-milling.png",
+      "ico": "ico/cad-cam-milling.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 81,
+      "slug": "root-canal-therapy",
+      "label": "Root Canal Therapy",
+      "category": "endodontics-and-periodontics",
+      "categoryLabel": "Endodontics & Periodontics",
+      "folder": "11_Endodontics_and_Periodontics",
+      "png": "png/root-canal-therapy.png",
+      "ico": "ico/root-canal-therapy.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 82,
+      "slug": "apex-locator",
+      "label": "Apex Locator",
+      "category": "endodontics-and-periodontics",
+      "categoryLabel": "Endodontics & Periodontics",
+      "folder": "11_Endodontics_and_Periodontics",
+      "png": "png/apex-locator.png",
+      "ico": "ico/apex-locator.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 83,
+      "slug": "pulp-vitality",
+      "label": "Pulp Vitality",
+      "category": "endodontics-and-periodontics",
+      "categoryLabel": "Endodontics & Periodontics",
+      "folder": "11_Endodontics_and_Periodontics",
+      "png": "png/pulp-vitality.png",
+      "ico": "ico/pulp-vitality.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 84,
+      "slug": "dental-caries-decay",
+      "label": "Dental Caries Decay",
+      "category": "endodontics-and-periodontics",
+      "categoryLabel": "Endodontics & Periodontics",
+      "folder": "11_Endodontics_and_Periodontics",
+      "png": "png/dental-caries-decay.png",
+      "ico": "ico/dental-caries-decay.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 85,
+      "slug": "periodontal-pocket",
+      "label": "Periodontal Pocket",
+      "category": "endodontics-and-periodontics",
+      "categoryLabel": "Endodontics & Periodontics",
+      "folder": "11_Endodontics_and_Periodontics",
+      "png": "png/periodontal-pocket.png",
+      "ico": "ico/periodontal-pocket.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 86,
+      "slug": "scaling-and-polishing",
+      "label": "Scaling And Polishing",
+      "category": "endodontics-and-periodontics",
+      "categoryLabel": "Endodontics & Periodontics",
+      "folder": "11_Endodontics_and_Periodontics",
+      "png": "png/scaling-and-polishing.png",
+      "ico": "ico/scaling-and-polishing.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 87,
+      "slug": "gingival-recession",
+      "label": "Gingival Recession",
+      "category": "endodontics-and-periodontics",
+      "categoryLabel": "Endodontics & Periodontics",
+      "folder": "11_Endodontics_and_Periodontics",
+      "png": "png/gingival-recession.png",
+      "ico": "ico/gingival-recession.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 88,
+      "slug": "laser-therapy",
+      "label": "Laser Therapy",
+      "category": "endodontics-and-periodontics",
+      "categoryLabel": "Endodontics & Periodontics",
+      "folder": "11_Endodontics_and_Periodontics",
+      "png": "png/laser-therapy.png",
+      "ico": "ico/laser-therapy.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 89,
+      "slug": "3d-mesh-superimpose",
+      "label": "3D Mesh Superimpose",
+      "category": "3d-viewer-and-mesh-tools",
+      "categoryLabel": "3D Viewer & Mesh Tools",
+      "folder": "12_3D_Viewer_and_Mesh_Tools",
+      "png": "png/3d-mesh-superimpose.png",
+      "ico": "ico/3d-mesh-superimpose.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 90,
+      "slug": "cross-section-slice",
+      "label": "Cross Section Slice",
+      "category": "3d-viewer-and-mesh-tools",
+      "categoryLabel": "3D Viewer & Mesh Tools",
+      "folder": "12_3D_Viewer_and_Mesh_Tools",
+      "png": "png/cross-section-slice.png",
+      "ico": "ico/cross-section-slice.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 91,
+      "slug": "ai-segmentation",
+      "label": "AI Segmentation",
+      "category": "3d-viewer-and-mesh-tools",
+      "categoryLabel": "3D Viewer & Mesh Tools",
+      "folder": "12_3D_Viewer_and_Mesh_Tools",
+      "png": "png/ai-segmentation.png",
+      "ico": "ico/ai-segmentation.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 92,
+      "slug": "3d-landmarking",
+      "label": "3D Landmarking",
+      "category": "3d-viewer-and-mesh-tools",
+      "categoryLabel": "3D Viewer & Mesh Tools",
+      "folder": "12_3D_Viewer_and_Mesh_Tools",
+      "png": "png/3d-landmarking.png",
+      "ico": "ico/3d-landmarking.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 93,
+      "slug": "distance-measurement",
+      "label": "Distance Measurement",
+      "category": "3d-viewer-and-mesh-tools",
+      "categoryLabel": "3D Viewer & Mesh Tools",
+      "folder": "12_3D_Viewer_and_Mesh_Tools",
+      "png": "png/distance-measurement.png",
+      "ico": "ico/distance-measurement.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 94,
+      "slug": "color-heatmap",
+      "label": "Color Heatmap",
+      "category": "3d-viewer-and-mesh-tools",
+      "categoryLabel": "3D Viewer & Mesh Tools",
+      "folder": "12_3D_Viewer_and_Mesh_Tools",
+      "png": "png/color-heatmap.png",
+      "ico": "ico/color-heatmap.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 95,
+      "slug": "3d-printing-model",
+      "label": "3D Printing Model",
+      "category": "3d-viewer-and-mesh-tools",
+      "categoryLabel": "3D Viewer & Mesh Tools",
+      "folder": "12_3D_Viewer_and_Mesh_Tools",
+      "png": "png/3d-printing-model.png",
+      "ico": "ico/3d-printing-model.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 96,
+      "slug": "photogrammetry-scan",
+      "label": "Photogrammetry Scan",
+      "category": "3d-viewer-and-mesh-tools",
+      "categoryLabel": "3D Viewer & Mesh Tools",
+      "folder": "12_3D_Viewer_and_Mesh_Tools",
+      "png": "png/photogrammetry-scan.png",
+      "ico": "ico/photogrammetry-scan.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 97,
+      "slug": "appointment-calendar",
+      "label": "Appointment Calendar",
+      "category": "clinic-workflow-and-ui",
+      "categoryLabel": "Clinic Workflow & UI",
+      "folder": "13_Clinic_Workflow_and_UI",
+      "png": "png/appointment-calendar.png",
+      "ico": "ico/appointment-calendar.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 98,
+      "slug": "patient-consent-form",
+      "label": "Patient Consent Form",
+      "category": "clinic-workflow-and-ui",
+      "categoryLabel": "Clinic Workflow & UI",
+      "folder": "13_Clinic_Workflow_and_UI",
+      "png": "png/patient-consent-form.png",
+      "ico": "ico/patient-consent-form.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 99,
+      "slug": "clinical-photography",
+      "label": "Clinical Photography",
+      "category": "clinic-workflow-and-ui",
+      "categoryLabel": "Clinic Workflow & UI",
+      "folder": "13_Clinic_Workflow_and_UI",
+      "png": "png/clinical-photography.png",
+      "ico": "ico/clinical-photography.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 100,
+      "slug": "lab-order-rx",
+      "label": "Lab Order Rx",
+      "category": "clinic-workflow-and-ui",
+      "categoryLabel": "Clinic Workflow & UI",
+      "folder": "13_Clinic_Workflow_and_UI",
+      "png": "png/lab-order-rx.png",
+      "ico": "ico/lab-order-rx.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 101,
+      "slug": "treatment-cost-billing",
+      "label": "Treatment Cost Billing",
+      "category": "clinic-workflow-and-ui",
+      "categoryLabel": "Clinic Workflow & UI",
+      "folder": "13_Clinic_Workflow_and_UI",
+      "png": "png/treatment-cost-billing.png",
+      "ico": "ico/treatment-cost-billing.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 102,
+      "slug": "cloud-sync-and-backup",
+      "label": "Cloud Sync And Backup",
+      "category": "clinic-workflow-and-ui",
+      "categoryLabel": "Clinic Workflow & UI",
+      "folder": "13_Clinic_Workflow_and_UI",
+      "png": "png/cloud-sync-and-backup.png",
+      "ico": "ico/cloud-sync-and-backup.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 103,
+      "slug": "multi-view-compare",
+      "label": "Multi View Compare",
+      "category": "clinic-workflow-and-ui",
+      "categoryLabel": "Clinic Workflow & UI",
+      "folder": "13_Clinic_Workflow_and_UI",
+      "png": "png/multi-view-compare.png",
+      "ico": "ico/multi-view-compare.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "index": 104,
+      "slug": "ai-clinical-assistant",
+      "label": "AI Clinical Assistant",
+      "category": "clinic-workflow-and-ui",
+      "categoryLabel": "Clinic Workflow & UI",
+      "folder": "13_Clinic_Workflow_and_UI",
+      "png": "png/ai-clinical-assistant.png",
+      "ico": "ico/ai-clinical-assistant.ico",
+      "size": "512x512",
+      "icoSizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "name": "MMCR iPad — Digital Patient Twin",
+  "short_name": "MMCR iPad",
+  "description": "Phiên bản tối ưu cảm ứng cho iPad & Mobile: 3D Facial Scan, IOS, CBCT STL & Hồ sơ lâm sàng",
+  "start_url": "/ipad",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#060b16",
+  "theme_color": "#2563eb",
+  "icons": [
+    {
+      "src": "./assets/icons/png/patient-twin-vision.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

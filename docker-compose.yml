@@ -1,0 +1,27 @@
+services:
+  mmcr-web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: mmcr-digital-patient-twin
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8123}:8123"
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 8123
+      MMCR_DATA_DIR: /var/data/mmcr
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+      MMCR_AUTH_SECRET: ${MMCR_AUTH_SECRET:-change-this-secret-in-production-32chars}
+      MMCR_ADMIN_PASSWORD: ${MMCR_ADMIN_PASSWORD:-Mmcr@2026}
+      MMCR_DOCTOR_PASSWORD: ${MMCR_DOCTOR_PASSWORD:-Clinic@2026}
+      MMCR_RESEARCHER_PASSWORD: ${MMCR_RESEARCHER_PASSWORD:-Research@2026}
+      MMCR_VIEWER_PASSWORD: ${MMCR_VIEWER_PASSWORD:-Viewer@2026}
+      MMCR_HIDE_DEMO_HINTS: ${MMCR_HIDE_DEMO_HINTS:-1}
+      DISABLE_CLOUDFLARED: "1"
+    volumes:
+      - mmcr_data:/var/data/mmcr
+
+volumes:
+  mmcr_data:

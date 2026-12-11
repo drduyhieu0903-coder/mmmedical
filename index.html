@@ -1,0 +1,1233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#060b16" id="meta-theme-color" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>MMCR — Multimodal Digital Patient Record Dashboard</title>
+  <link rel="icon" type="image/x-icon" href="./assets/icons/ico/patient-twin-vision.ico" />
+  <link rel="icon" type="image/png" href="./assets/icons/png/patient-twin-vision.png" />
+  <link rel="apple-touch-icon" href="./assets/icons/png/patient-twin-vision.png" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <script>
+    (function () {
+      try {
+        var qs = window.location.search || '';
+        if (/[?&]view=ipad(?:&|$)/.test(qs)) {
+          sessionStorage.removeItem('mmcr_prefer_desktop');
+          window.location.replace('./ipad' + qs);
+          return;
+        }
+        if (/[?&]view=desktop(?:&|$)/.test(qs)) {
+          sessionStorage.setItem('mmcr_prefer_desktop', '1');
+        } else if (sessionStorage.getItem('mmcr_prefer_desktop') !== '1') {
+          var ua = navigator.userAgent || '';
+          var isIpadOs = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+          var isTouchMobile = /iPad|iPhone|iPod|Android|Mobile/i.test(ua) || isIpadOs;
+          if (isTouchMobile) {
+            window.location.replace('./ipad' + qs);
+            return;
+          }
+        }
+        var t = localStorage.getItem('mmcr_theme') || 'dark';
+        document.documentElement.dataset.theme = t === 'light' ? 'light' : 'dark';
+      } catch (e) {
+        document.documentElement.dataset.theme = 'dark';
+      }
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div class="mmcr-shell">
+    <!-- LEFT NAVIGATION SIDEBAR -->
+    <aside class="mmcr-sidebar" id="mmcr-sidebar" aria-label="Main Navigation">
+      <div class="sidebar-brand">
+        <button type="button" class="sidebar-collapse-btn" id="btn-collapse-sidebar" title="Thu gọn / Mở rộng thanh bên" aria-label="Toggle sidebar rail">«</button>
+        <div class="brand-logo-wrap" aria-hidden="true">
+          <img src="./assets/icons/png/patient-twin-vision.png" alt="MMCR Digital Twin Logo" class="brand-3d-img" />
+        </div>
+        <div class="brand-copy">
+          <h1>Multimodal<br/>Medical Case</h1>
+          <p>Explore • Learn • Innovate</p>
+        </div>
+        <button type="button" class="sidebar-close-btn" id="btn-close-sidebar" aria-label="Close menu">✕</button>
+      </div>
+
+      <nav class="sidebar-nav" id="sidebar-nav">
+        <button type="button" class="nav-item active" data-view="dashboard">
+          <img src="./assets/icons/png/3d-facial-scan.png" alt="" class="nav-icon-3d" />
+          <span>Patient Dashboard</span>
+        </button>
+        <button type="button" class="nav-item" data-view="overview">
+          <img src="./assets/icons/png/digital-case-summary.png" alt="" class="nav-icon-3d" />
+          <span>Cohort Overview</span>
+          <span class="nav-count-pill" id="nav-patient-count">4</span>
+        </button>
+        <button type="button" class="nav-item" data-view="cases">
+          <img src="./assets/icons/png/patient-info-id.png" alt="" class="nav-icon-3d" />
+          <span>Patient Studio</span>
+        </button>
+        <button type="button" class="nav-item" data-view="data">
+          <img src="./assets/icons/png/cloud-sync-and-backup.png" alt="" class="nav-icon-3d" />
+          <span>Data Studio</span>
+        </button>
+        <button type="button" class="nav-item" data-view="models">
+          <img src="./assets/icons/png/ios-model.png" alt="" class="nav-icon-3d" />
+          <span>3D Studio</span>
+        </button>
+        <button type="button" class="nav-item" data-view="media">
+          <img src="./assets/icons/png/medical-history-case.png" alt="" class="nav-icon-3d" />
+          <span>Media Center</span>
+        </button>
+        <button type="button" class="nav-item" data-view="analysis">
+          <img src="./assets/icons/png/treatment-planning-3d.png" alt="" class="nav-icon-3d" />
+          <span>Analysis Tools</span>
+        </button>
+        <button type="button" class="nav-item" data-view="icons">
+          <img src="./assets/icons/png/orthodontic-bracket-braces.png" alt="" class="nav-icon-3d" />
+          <span>Icon Pack (104)</span>
+        </button>
+        <button type="button" class="nav-item" data-view="about">
+          <img src="./assets/icons/png/digital-case-summary.png" alt="" class="nav-icon-3d" />
+          <span>About Project</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-twin-card">
+        <div class="twin-silhouette" aria-hidden="true">
+          <img src="./assets/icons/png/anatomy-bone-avatar-3d.png" alt="Digital Patient Twin Vision" class="twin-card-3d-img" />
+        </div>
+        <div class="twin-caption">
+          <span>Digital Patient Twin Vision</span>
+          <strong>From Data<br/>to Deeper Insight</strong>
+        </div>
+      </div>
+    </aside>
+    <div class="sidebar-backdrop" id="sidebar-backdrop" hidden></div>
+
+    <!-- MAIN CONTENT WORKSPACE -->
+    <div class="mmcr-main-wrap">
+      <!-- TOP HEADER -->
+      <header class="mmcr-topbar">
+        <div class="topbar-left">
+          <button type="button" class="mobile-menu-btn" id="btn-open-sidebar" aria-label="Open Navigation">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+          </button>
+          <div class="global-search">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input type="text" id="global-search-input" placeholder="Search for patient cases, 3D scans, encounters..." />
+            <div class="search-results-popover" id="search-results-popover" hidden></div>
+          </div>
+          <select id="topbar-patient-select" class="topbar-patient-select" aria-label="Switch active patient"></select>
+          <span class="gov-pill" title="Non-diagnostic educational & demonstration dataset">SYNTHETIC / DE-IDENTIFIED DEMO</span>
+        </div>
+
+        <div class="topbar-right">
+          <div class="cf-status-group">
+            <button type="button" class="cf-pill starting" id="cf-pill-btn" title="Copy Cloudflare public share URL">
+              <span class="cf-dot"></span>
+              <span id="cf-pill-text">Cloudflare Connecting...</span>
+            </button>
+            <button type="button" class="icon-chip-btn" id="btn-cf-refresh" title="Rotate Cloudflare Tunnel URL" aria-label="Refresh Cloudflare URL">↻</button>
+          </div>
+
+          <button type="button" class="btn-add-asset" id="btn-open-upload" title="Import 3D Scans, Photos, Videos, Folders, or .ZIP Patient Bundles">
+            <img src="./assets/icons/png/cloud-sync-and-backup.png" alt="" class="mini-icon-3d" />
+            <span>+ Import Data / ZIP</span>
+          </button>
+
+          <div class="device-mode-switch" id="device-mode-switch" role="group" aria-label="Chuyển phiên bản Máy tính hoặc iPad">
+            <span class="dms-btn active" aria-current="page">🖥 Máy tính</span>
+            <button type="button" class="dms-btn" id="btn-switch-to-ipad" title="Chuyển ngay sang giao diện cảm ứng iPad / Mobile">📱 iPad</button>
+          </div>
+          <button type="button" class="icon-chip-btn" id="btn-open-ipad-qr" title="Lấy mã QR mở nhanh trên iPad khác qua Wi-Fi" aria-label="QR mở bản iPad">QR</button>
+
+          <button type="button" class="theme-toggle-btn" id="btn-theme-toggle" title="Chuyển chế độ Sáng / Tối (Dark / Light Mode)" aria-label="Toggle Dark or Light Mode">
+            <span class="theme-icon" id="theme-toggle-icon" aria-hidden="true">☀</span>
+            <span class="theme-label" id="theme-toggle-label">Sáng</span>
+          </button>
+
+          <button type="button" class="bell-btn" id="btn-notifications" title="Audit & Activity">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+            <span class="bell-count" id="bell-count">3</span>
+          </button>
+
+          <button type="button" class="profile-chip" id="btn-account-menu" title="Tài khoản, Đổi mật khẩu & Đăng xuất">
+            <div class="profile-avatar" id="profile-avatar">HT</div>
+            <div class="profile-meta">
+              <strong id="profile-name">Dr. Hieu Truong</strong>
+              <span class="profile-role-badge" id="profile-role-label">Admin</span>
+            </div>
+            <span class="profile-caret" aria-hidden="true">▾</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- DYNAMIC ROUTE CONTAINER -->
+      <main class="mmcr-content">
+        <!-- VIEW 1: PATIENT DASHBOARD (Default Mockup Layout) -->
+        <section id="view-dashboard" class="route-view active">
+          <div class="dashboard-top-grid">
+            <!-- LEFT: PATIENT SUMMARY CARD -->
+            <article class="glass-card patient-summary-card">
+              <div class="patient-card-head">
+                <div class="case-badge-pill">
+                  <img src="./assets/icons/png/medical-history-case.png" alt="" class="mini-icon-3d" />
+                  <span id="p-case-badge">Case #001</span>
+                </div>
+                <span class="status-complete-pill" id="p-status-pill">● Complete</span>
+              </div>
+
+              <div class="patient-identity-row">
+                <div class="patient-photo-frame" title="De-identified 3D Patient Avatar">
+                  <img id="p-avatar-img" alt="De-identified Patient Avatar" />
+                  <button type="button" class="avatar-mode-btn" id="btn-cycle-avatar" title="Switch Avatar Mode (3D Portrait / Hologram / Bone)">✦</button>
+                </div>
+                <div class="patient-fields">
+                  <div class="pf-item">
+                    <label>Patient ID</label>
+                    <strong id="p-id" class="mono">VH-2025-001</strong>
+                  </div>
+                  <div class="pf-item">
+                    <label>Age / Gender</label>
+                    <strong id="p-age-gender">20 / Female</strong>
+                  </div>
+                  <div class="pf-item">
+                    <label>Diagnosis</label>
+                    <span id="p-diagnosis" class="diagnosis-text">Class III Malocclusion with Mandibular Prognathism</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="patient-subtabs" id="patient-subtabs">
+                <button type="button" class="subtab-btn active" data-subtab="overview">Overview</button>
+                <button type="button" class="subtab-btn" data-subtab="clinical">Clinical Info</button>
+                <button type="button" class="subtab-btn" data-subtab="plan">Treatment Plan</button>
+              </div>
+
+              <div class="patient-subtab-body" id="patient-subtab-body"></div>
+            </article>
+
+            <!-- CENTER: MAIN 3D VIEWER STAGE -->
+            <article class="glass-card viewer-stage-card" id="viewer-stage-card">
+              <div class="viewer-topbar">
+                <div class="modality-tabs" id="modality-tabs">
+                  <button type="button" class="mod-tab active" data-modality="facial" draggable="true">
+                    <img src="./assets/icons/png/3d-facial-scan.png" alt="" class="mod-icon-3d" draggable="false" />
+                    <span>3D Facial Scan</span>
+                  </button>
+                  <button type="button" class="mod-tab" data-modality="ios" draggable="true">
+                    <img src="./assets/icons/png/intraoral-scan.png" alt="" class="mod-icon-3d" draggable="false" />
+                    <span>Intraoral Scan</span>
+                  </button>
+                  <button type="button" class="mod-tab" data-modality="cbct" draggable="true">
+                    <img src="./assets/icons/png/cbct-cone-beam-ct.png" alt="" class="mod-icon-3d" draggable="false" />
+                    <span>CBCT</span>
+                  </button>
+                  <button type="button" class="mod-tab" data-modality="exocad" draggable="true">
+                    <img src="./assets/icons/png/exocad-view.png" alt="" class="mod-icon-3d" draggable="false" />
+                    <span>Exocad View</span>
+                  </button>
+                  <button type="button" class="mod-tab mod-add-btn" id="btn-stage-add" title="Add 3D Scan to Encounter">+</button>
+                  <button type="button" class="btn-tri-launch" id="btn-launch-tri-studio" title="Mở 3D Studio Toàn màn hình (Facial + IOS + CBCT)">⛶ 3D Studio (3 Model)</button>
+                </div>
+
+                <div class="ios-subbar" id="ios-subbar" hidden>
+                  <button type="button" class="ios-sub-btn active" data-arch="upper"><img src="./assets/icons/png/maxillary-arch-upper.png" alt="" class="mini-icon-3d" />Upper Arch</button>
+                  <button type="button" class="ios-sub-btn" data-arch="lower"><img src="./assets/icons/png/mandibular-arch-lower.png" alt="" class="mini-icon-3d" />Lower Arch</button>
+                </div>
+              </div>
+
+              <div class="viewer-canvas-wrap" id="viewer-canvas-wrap">
+                <div id="three-stage-container" class="three-stage-container"></div>
+
+                <!-- Top-left model telemetry + Encounter pill -->
+                <div class="stage-hud-top-left">
+                  <span class="hud-badge" id="stage-asset-badge">STL • 28k tris • Smooth Rotate</span>
+                  <span class="hud-encounter-badge" id="stage-encounter-badge">All Visits</span>
+                </div>
+
+                <!-- Loading indicator -->
+                <div class="stage-loading" id="stage-loading" hidden>
+                  <div class="spinner"></div>
+                  <span>Loading 3D Mesh...</span>
+                </div>
+
+                <!-- Right floating vertical tool rail -->
+                <div class="stage-tool-rail" aria-label="3D Viewport Controls">
+                  <button type="button" class="rail-btn" id="tool-fullscreen" title="Fullscreen">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+                  </button>
+                  <button type="button" class="rail-btn active" id="tool-rotate" title="Toggle Auto-Rotate">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+                    <span>Rotate</span>
+                  </button>
+                  <button type="button" class="rail-btn" id="tool-zoom" title="Zoom In">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3M11 8v6M8 11h6"/></svg>
+                    <span>Zoom</span>
+                  </button>
+                  <button type="button" class="rail-btn" id="tool-pan" title="Toggle Pan Mode">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 9-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20"/></svg>
+                    <span>Pan</span>
+                  </button>
+                  <button type="button" class="rail-btn" id="tool-reset" title="Reset Camera">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 0 1 15.5-6.3L21 8"/><path d="M21 3v5h-5"/><path d="M3 12a9 9 0 0 0 15.5 6.3"/></svg>
+                    <span>Reset</span>
+                  </button>
+                  <button type="button" class="rail-btn" id="tool-measure" title="Uncalibrated Point Measure">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.3 8.7 8.7 21.3c-.8.8-2 .8-2.8 0L2.7 18.1c-.8-.8-.8-2 0-2.8L15.3 2.7c.8-.8 2-.8 2.8 0l3.2 3.2c.8.8.8 2 0 2.8Z"/><path d="m7.5 10.5 2 2M10.5 7.5l2 2M13.5 4.5l2 2"/></svg>
+                    <span>Measure</span>
+                  </button>
+                </div>
+
+                <!-- Interactive 3D Tool Popover (Slice / Shading / Superimpose / Measure) -->
+                <div class="stage-tool-drawer" id="stage-tool-drawer" hidden></div>
+
+                <!-- Dual Stage Drag-and-Drop Overlay (shown when dragging any 3D card or OS file) -->
+                <div class="stage-dnd-overlay" id="stage-dnd-overlay" hidden>
+                  <div class="stage-dnd-zone primary" id="drop-target-primary">
+                    <img src="./assets/icons/png/3d-facial-scan.png" alt="" class="dnd-zone-icon" />
+                    <strong>Load as Primary 3D</strong>
+                    <span>Replace main stage view</span>
+                  </div>
+                  <div class="stage-dnd-zone overlay" id="drop-target-overlay">
+                    <img src="./assets/icons/png/3d-mesh-superimpose.png" alt="" class="dnd-zone-icon" />
+                    <strong>Superimpose Overlay</strong>
+                    <span>Layer onto active 3D model</span>
+                  </div>
+                </div>
+
+                <!-- Bottom-left XYZ Axis Orientation Gizmo -->
+                <canvas id="xyz-gizmo-canvas" class="xyz-gizmo" width="76" height="76"></canvas>
+
+                <!-- Bottom hint & Drag Tip -->
+                <div class="stage-hint-pill">Drag to rotate • Scroll zoom • Drop 3D card/file onto stage</div>
+              </div>
+            </article>
+
+            <!-- RIGHT: LINKED 3D MODELS + 3D TOOLS -->
+            <div class="right-column-stack">
+              <article class="glass-card linked-models-card">
+                <div class="card-header-row">
+                  <div class="card-title-icon">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2"><path d="M12 2 20 6.5v11L12 22l-8-4.5v-11L12 2Z"/></svg>
+                    <h2>Linked 3D Models</h2>
+                    <span class="drag-tip-pill" title="Drag any 3D card onto the 3D stage to Load or Superimpose">⇅ Drag to Stage</span>
+                  </div>
+                  <button type="button" class="view-all-link" id="btn-view-all-models">View All →</button>
+                </div>
+                <div class="linked-models-grid" id="linked-models-grid"></div>
+              </article>
+
+              <article class="glass-card tools-3d-card">
+                <div class="card-header-row">
+                  <div class="card-title-icon">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+                    <h2>3D Tools</h2>
+                  </div>
+                </div>
+                <div class="tools-3d-row">
+                  <button type="button" class="tool-tile-btn" data-tool="slice">
+                    <img src="./assets/icons/png/cross-section-slice.png" alt="" class="tool-icon-3d" />
+                    <span>Slice</span>
+                  </button>
+                  <button type="button" class="tool-tile-btn" data-tool="segmentation">
+                    <img src="./assets/icons/png/ai-segmentation.png" alt="" class="tool-icon-3d" />
+                    <span>Segmentation</span>
+                  </button>
+                  <button type="button" class="tool-tile-btn" data-tool="superimpose">
+                    <img src="./assets/icons/png/3d-mesh-superimpose.png" alt="" class="tool-icon-3d" />
+                    <span>Superimpose</span>
+                  </button>
+                  <button type="button" class="tool-tile-btn" data-tool="compare">
+                    <img src="./assets/icons/png/multi-view-compare.png" alt="" class="tool-icon-3d" />
+                    <span>Compare</span>
+                  </button>
+                </div>
+              </article>
+            </div>
+          </div>
+
+          <!-- ROW 2: CASE FILES, VIDEO ANALYSIS, CASE TIMELINE, MOBILE QR -->
+          <div class="dashboard-bottom-grid">
+            <!-- 1. CASE FILES -->
+            <article class="glass-card case-files-card" id="case-files-card">
+              <div class="card-header-row">
+                <div class="card-title-icon">
+                  <img src="./assets/icons/png/medical-history-case.png" alt="" class="card-head-3d-img" />
+                  <h2>Case Files</h2>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <button type="button" class="chip-sm" id="btn-files-quick-import" title="Import Photos / Reports">+ Import</button>
+                  <button type="button" class="view-all-link" id="btn-view-all-media">View All →</button>
+                </div>
+              </div>
+              <div class="files-filter-tabs" id="files-filter-tabs">
+                <button type="button" class="ftab active" data-fcat="all">All</button>
+                <button type="button" class="ftab" data-fcat="images">Images</button>
+                <button type="button" class="ftab" data-fcat="videos">Videos</button>
+                <button type="button" class="ftab" data-fcat="reports">Reports</button>
+                <button type="button" class="ftab" data-fcat="others">Others</button>
+              </div>
+              <div class="case-files-strip" id="case-files-strip"></div>
+            </article>
+
+            <!-- 2. VIDEO ANALYSIS (DARK-NAVY 3D STUDIO VIDEO) -->
+            <article class="glass-card video-card">
+              <div class="card-header-row">
+                <div class="card-title-icon">
+                  <img src="./assets/icons/png/video-analysis.png" alt="" class="card-head-3d-img" />
+                  <h2>Video Analysis</h2>
+                </div>
+                <div style="display:flex;align-items:center;gap:6px;">
+                  <span class="video-phase-tag" id="video-phase-tag">01 • Rest &amp; Occlusion</span>
+                  <button type="button" class="chip-sm" id="btn-video-quick-import" title="Import Video (.mp4/.webm/.mov)">+ Video</button>
+                </div>
+              </div>
+              <div class="video-phase-pills" id="video-phase-pills">
+                <button type="button" class="vp-pill active" data-seek="0">01 Rest</button>
+                <button type="button" class="vp-pill" data-seek="4.5">02 Smile</button>
+                <button type="button" class="vp-pill" data-seek="9.2">03 Open</button>
+                <button type="button" class="vp-pill" data-seek="12.5">04 Excursion</button>
+              </div>
+              <div class="video-player-box" id="video-player-box">
+                <video id="studio-video-el" class="custom-video-el" preload="metadata" playsinline></video>
+                <button type="button" class="video-center-play" id="btn-video-center-play" aria-label="Play Clinical Video">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><polygon points="8 5 19 12 8 19 8 5"/></svg>
+                </button>
+                <div class="video-controls-bar">
+                  <button type="button" class="vc-btn" id="btn-video-play" title="Play / Pause">▶</button>
+                  <span class="vc-time" id="video-time-label">0:00 / 0:15</span>
+                  <input type="range" class="vc-scrub" id="video-scrub" min="0" max="15" step="0.1" value="0" aria-label="Video Timeline" />
+                  <button type="button" class="vc-speed-btn" id="btn-video-speed" title="Toggle Playback Speed">1x</button>
+                  <button type="button" class="vc-btn" id="btn-video-fs" title="Expand Video">⛶</button>
+                </div>
+              </div>
+            </article>
+
+            <!-- 3. CASE TIMELINE -->
+            <article class="glass-card timeline-card">
+              <div class="card-header-row">
+                <div class="card-title-icon">
+                  <img src="./assets/icons/png/case-timeline.png" alt="" class="card-head-3d-img" />
+                  <h2>Case Timeline</h2>
+                </div>
+                <button type="button" class="view-all-link" id="btn-reset-encounter">All Visits</button>
+              </div>
+              <div class="timeline-list" id="dashboard-timeline-list"></div>
+            </article>
+
+            <!-- 4. QR MOBILE SHARE CARD -->
+            <article class="glass-card qr-share-card">
+              <div class="qr-card-title">Scan to view<br/>this case on mobile</div>
+              <div class="qr-box-frame" id="dashboard-qr-frame" title="Click to enlarge or copy Cloudflare share URL"></div>
+              <div class="qr-share-meta" id="qr-share-meta">Cloudflare HTTPS • Live</div>
+              <button type="button" class="btn-download-qr" id="btn-download-qr">
+                <img src="./assets/icons/png/export-share-case.png" alt="" class="mini-icon-3d" />
+                Download QR
+              </button>
+            </article>
+          </div>
+        </section>
+
+        <!-- VIEW 1B: COHORT OVERVIEW (MULTI-PATIENT EXECUTIVE SUMMARY) -->
+        <section id="view-overview" class="route-view"></section>
+
+        <!-- VIEW 2: PATIENT STUDIO -->
+        <section id="view-cases" class="route-view"></section>
+
+        <!-- VIEW 2B: DATA STUDIO -->
+        <section id="view-data" class="route-view"></section>
+
+        <!-- VIEW 3: 3D MODELS CENTER -->
+        <section id="view-models" class="route-view"></section>
+
+        <!-- VIEW 4: MEDIA CENTER -->
+        <section id="view-media" class="route-view"></section>
+
+        <!-- VIEW 5: ANALYSIS TOOLS (Incl. CBCT DICOM MPR Viewer) -->
+        <section id="view-analysis" class="route-view"></section>
+
+        <!-- VIEW 6: 3D DENTAL ICON PACK (PNG + ICO DOWNLOADER) -->
+        <section id="view-icons" class="route-view"></section>
+
+        <!-- VIEW 7: ABOUT PROJECT & GOVERNANCE -->
+        <section id="view-about" class="route-view"></section>
+      </main>
+    </div>
+  </div>
+
+  <!-- MODAL: LIGHTBOX / REPORT / VIDEO EXPAND -->
+  <div class="mmcr-modal" id="media-modal" hidden>
+    <div class="modal-backdrop" data-close-modal="media-modal"></div>
+    <div class="modal-panel modal-lg">
+      <div class="modal-header">
+        <div>
+          <span class="modal-eyebrow" id="media-modal-eyebrow">CASE FILE</span>
+          <h3 id="media-modal-title">Clinical Media Viewer</h3>
+        </div>
+        <button type="button" class="modal-close" data-close-modal="media-modal">✕</button>
+      </div>
+      <div class="modal-body" id="media-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: CBCT DICOM MULTI-PLANAR SLICE VIEWER (OHIF / ORTHANC BRIDGE) -->
+  <div class="mmcr-modal" id="dicom-modal" hidden>
+    <div class="modal-backdrop" data-close-modal="dicom-modal"></div>
+    <div class="modal-panel modal-xl">
+      <div class="modal-header">
+        <div>
+          <span class="modal-eyebrow">OHIF / ORTHANC DICOMWEB BRIDGE DEMO • VOLUMETRIC CBCT</span>
+          <h3 id="dicom-modal-title">CBCT Multi-Planar Reconstruction (Axial / Coronal / Sagittal)</h3>
+        </div>
+        <button type="button" class="modal-close" data-close-modal="dicom-modal">✕</button>
+      </div>
+      <div class="modal-body" id="dicom-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- GLOBAL DRAG-AND-DROP OVERLAY -->
+  <div class="global-drop-overlay" id="global-drop-overlay" hidden>
+    <div class="drop-overlay-card">
+      <img src="./assets/icons/png/cloud-sync-and-backup.png" alt="" class="analysis-icon-hero" />
+      <h3>Drop Files or .ZIP Case Bundle to Import</h3>
+      <p>Supports .STL, .PLY, .OBJ, .GLB, Clinical Photos, .MP4/.WebM/.MOV Videos, .PDF &amp; .ZIP Archives</p>
+    </div>
+  </div>
+
+  <!-- MODAL: SMART BATCH / FOLDER / ZIP IMPORT STUDIO -->
+  <div class="mmcr-modal" id="upload-modal" hidden>
+    <div class="modal-backdrop" data-close-modal="upload-modal"></div>
+    <div class="modal-panel modal-xl">
+      <div class="modal-header">
+        <div>
+          <span class="modal-eyebrow">SMART MULTIMODAL IMPORT STUDIO (MODALITY SLOTS • FOLDER • .ZIP)</span>
+          <h3>Import Patient Files &amp; 3D Scans</h3>
+        </div>
+        <button type="button" class="modal-close" data-close-modal="upload-modal">✕</button>
+      </div>
+      <div class="modal-body upload-form">
+        <div class="import-target-box">
+          <label class="inline-check">
+            <input type="checkbox" id="imp-create-new" />
+            <span>Create a <strong>new patient case</strong> automatically from this import</span>
+          </label>
+          <div class="form-row-2" id="imp-existing-row">
+            <label class="form-field">
+              <span>Target Patient Case</span>
+              <select id="up-patient"></select>
+            </label>
+            <label class="form-field">
+              <span>Target Encounter (Timepoint)</span>
+              <select id="up-encounter"></select>
+            </label>
+          </div>
+          <div class="form-row-2" id="imp-new-row" hidden>
+            <label class="form-field">
+              <span>New Case Badge</span>
+              <input type="text" id="imp-new-badge" placeholder="Case #003" />
+            </label>
+            <label class="form-field">
+              <span>New Case Diagnosis / Note</span>
+              <input type="text" id="imp-new-diag" placeholder="Multimodal Imported Case" />
+            </label>
+          </div>
+        </div>
+
+        <div class="import-source-buttons import-quick-bar">
+          <button type="button" class="btn-primary-glow" id="btn-pick-files">📄 Chọn nhanh nhiều file</button>
+          <button type="button" class="btn-ghost" id="btn-pick-folder">📁 Chọn cả thư mục</button>
+          <button type="button" class="btn-ghost" id="btn-pick-zip">🗜 Nhập gói .ZIP</button>
+          <a class="btn-ghost" id="btn-dl-template-zip" href="/api/mmcr/case-template-zip" download="MMCR_Case_Template.zip" style="text-decoration:none;text-align:center;">⬇ Thư mục chuẩn (.ZIP)</a>
+          <a class="btn-ghost" id="btn-dl-manifest" href="/api/mmcr/zip-manifest-template" download="mmcr_manifest.json" style="text-decoration:none;text-align:center;">⬇ Mẫu JSON</a>
+          <span class="import-limit-pill">Max 250 MB / file</span>
+        </div>
+
+        <input type="file" id="up-file-input" multiple accept=".stl,.ply,.obj,.glb,.gltf,.png,.jpg,.jpeg,.webp,.mp4,.webm,.mov,.pdf,.zip" hidden />
+        <input type="file" id="up-folder-input" webkitdirectory directory multiple hidden />
+        <input type="file" id="up-zip-input" accept=".zip" hidden />
+        <input type="file" id="up-slot-file-input" multiple hidden />
+
+        <div class="import-slots-section" id="import-slots-section">
+          <div class="import-slots-group-head">
+            <span>1. Mô hình 3D &amp; Dữ liệu quét (3D Models &amp; Scans)</span>
+            <small>Bấm trực tiếp vào từng ô hoặc kéo thả file đúng loại vào ô tương ứng</small>
+          </div>
+          <div class="import-slots-grid">
+            <div class="import-slot-card" id="slot-facial" data-slot-id="facial" data-slot-key="facial" data-slot-exts="glb,gltf,stl,ply,obj,zip" data-accept=".glb,.gltf,.stl,.ply,.obj,.zip" data-slot-title="3D Facial Scan" role="button" tabindex="0">
+              <div class="slot-card-top">
+                <img class="slot-3d-icon" src="assets/icons/png/3d-facial-scan.png" alt="3D Facial Scan" draggable="false" />
+                <span class="slot-status-badge" data-slot-badge="facial">+ Chọn / Kéo thả</span>
+              </div>
+              <div class="slot-title">3D Facial Scan</div>
+              <div class="slot-fmt-row">
+                <span class="fmt-pill">.GLB</span><span class="fmt-pill">.STL</span><span class="fmt-pill">.PLY</span><span class="fmt-pill">.OBJ</span><span class="fmt-pill">.ZIP</span>
+              </div>
+              <p class="slot-guide-txt">Quét khuôn mặt 3D (.GLB có màu hoặc gói .ZIP Scaniverse OBJ+MTL+JPG)</p>
+            </div>
+
+            <div class="import-slot-card" id="slot-ios" data-slot-id="ios" data-slot-key="ios-upper" data-slot-exts="ply,stl,obj,glb,gltf" data-accept=".ply,.stl,.obj,.glb,.gltf" data-slot-title="Intraoral Scan (IOS)" role="button" tabindex="0">
+              <div class="slot-card-top">
+                <img class="slot-3d-icon" src="assets/icons/png/ios-model.png" alt="Intraoral Scan" draggable="false" />
+                <span class="slot-status-badge" data-slot-badge="ios">+ Chọn / Kéo thả</span>
+              </div>
+              <div class="slot-title">Intraoral Scan (IOS)</div>
+              <div class="slot-arch-toggle">
+                <button type="button" class="slot-arch-btn active" data-ios-arch="ios-upper">Hàm trên</button>
+                <button type="button" class="slot-arch-btn" data-ios-arch="ios-lower">Hàm dưới</button>
+              </div>
+              <div class="slot-fmt-row">
+                <span class="fmt-pill">.PLY</span><span class="fmt-pill">.STL</span><span class="fmt-pill">.OBJ</span><span class="fmt-pill">.GLB</span>
+              </div>
+              <p class="slot-guide-txt">Mẫu hàm kỹ thuật số hàm trên / dưới từ máy quét trong miệng</p>
+            </div>
+
+            <div class="import-slot-card" id="slot-cbct" data-slot-id="cbct" data-slot-key="cbct" data-slot-exts="stl,obj,ply,glb,gltf" data-accept=".stl,.obj,.ply,.glb,.gltf" data-slot-title="CBCT 3D Model" role="button" tabindex="0">
+              <div class="slot-card-top">
+                <img class="slot-3d-icon" src="assets/icons/png/cbct-3d-scan.png" alt="CBCT 3D Model" draggable="false" />
+                <span class="slot-status-badge" data-slot-badge="cbct">+ Chọn / Kéo thả</span>
+              </div>
+              <div class="slot-title">CBCT 3D Model</div>
+              <div class="slot-fmt-row">
+                <span class="fmt-pill">.STL</span><span class="fmt-pill">.OBJ</span><span class="fmt-pill">.PLY</span><span class="fmt-pill">.GLB</span>
+              </div>
+              <p class="slot-guide-txt">Lưới xương hàm tách từ CBCT (khuyên &lt; 150k tris mượt mobile)</p>
+            </div>
+
+            <div class="import-slot-card" id="slot-exocad" data-slot-id="exocad" data-slot-key="exocad" data-slot-exts="ply,stl,obj,glb,gltf" data-accept=".ply,.stl,.obj,.glb,.gltf" data-slot-title="Exocad / CAD Setup" role="button" tabindex="0">
+              <div class="slot-card-top">
+                <img class="slot-3d-icon" src="assets/icons/png/exocad-view.png" alt="Exocad / CAD Setup" draggable="false" />
+                <span class="slot-status-badge" data-slot-badge="exocad">+ Chọn / Kéo thả</span>
+              </div>
+              <div class="slot-title">Exocad / CAD Setup</div>
+              <div class="slot-fmt-row">
+                <span class="fmt-pill">.PLY</span><span class="fmt-pill">.STL</span><span class="fmt-pill">.OBJ</span><span class="fmt-pill">.GLB</span>
+              </div>
+              <p class="slot-guide-txt">Sáp số, khớp cắn phục hình, máng phẫu thuật VSP</p>
+            </div>
+          </div>
+
+          <div class="import-slots-group-head">
+            <span>2. Ảnh lâm sàng tiêu chuẩn (Ngoài mặt &amp; Trong miệng)</span>
+            <small>Chọn đúng góc chụp để gắn nhãn &amp; icon chuẩn vào hồ sơ</small>
+          </div>
+          <div class="import-slots-grid">
+            <div class="import-slot-card" id="slot-photo-front" data-slot-id="photo-front" data-slot-key="image-extraoral" data-slot-exts="jpg,jpeg,png,webp" data-accept=".jpg,.jpeg,.png,.webp" data-slot-title="Ảnh chính diện nghỉ" data-slot-icon="facial-photo-front" role="button" tabindex="0">
+              <div class="slot-card-top">
+                <img class="slot-3d-icon" src="assets/icons/png/facial-photo-front.png" alt="Chính diện nghỉ" draggable="false" />
+                <span class="slot-status-badge" data-slot-badge="photo-front">+ Chọn / Kéo thả</span>
+              </div>
+              <div class="slot-title">Chính diện nghỉ (Frontal)</div>
+              <div class="slot-fmt-row">
+                <span class="fmt-pill">.JPG</span><span class="fmt-pill">.PNG</span><span class="fmt-pill">.WEBP</span>
+              </div>
+              <p class="slot-guide-txt">Mặt thẳng, môi thả lỏng tự nhiên</p>
+            </div>
+
+            <div class="import-slot-card" id="slot-photo-smile" data-slot-id="photo-smile" data-slot-key="image-extraoral" data-slot-exts="jpg,jpeg,png,webp" data-accept=".jpg,.jpeg,.png,.webp" data-slot-title="Ảnh chính diện cười" data-slot-icon="social-smile-followup" role="button" tabindex="0">
+              <div class="slot-card-top">
+                <img class="slot-3d-icon" src="assets/icons/png/social-smile-followup.png" alt="Chính diện cười" draggable="false" />
+                <span class="slot-status-badge" data-slot-badge="photo-smile">+ Chọn / Kéo thả</span>
+              </div>
+              <div class="slot-title">Chính diện cười (Smile)</div>
+              <div class="slot-fmt-row">
+                <span class="fmt-pill">.JPG</span><span class="fmt-pill">.PNG</span><span class="fmt-pill">.WEBP</span>
+              </div>
+              <p class="slot-guide-txt">Nụ cười xã giao, cung cười &amp; lộ nướu</p>
+            </div>
+
+            <div class="import-slot-card" id="slot-photo-profile" data-slot-id="photo-profile" data-slot-key="image-extraoral" data-slot-exts="jpg,jpeg,png,webp" data-accept=".jpg,.jpeg,.png,.webp" data-slot-title="Ảnh mặt bên / Nghiêng 90°" data-slot-icon="facial-photo-profile" role="button" tabindex="0">
+              <div class="slot-card-top">
+                <img class="slot-3d-icon" src="assets/icons/png/facial-photo-profile.png" alt="Mặt bên / Nghiêng" draggable="false" />
+                <span class="slot-status-badge" data-slot-badge="photo-profile">+ Chọn / Kéo thả</span>
+              </div>
+              <div class="slot-title">Mặt bên / Nghiêng (Profile)</div>
+              <div class="slot-fmt-row">
+                <span class="fmt-pill">.JPG</span><span class="fmt-pill">.PNG</span><span class="fmt-pill">.WEBP</span>
+              </div>
+              <p class="slot-guide-txt">Góc nghiêng 90° (hoặc góc 3/4) đánh giá mũi–môi–cằm</p>
+            </div>
+
+            <div class="import-slot-card" id="slot-photo-intra-front" data-slot-id="photo-intra-front" data-slot-key="image-intraoral" data-slot-exts="jpg,jpeg,png,webp" data-accept=".jpg,.jpeg,.png,.webp" data-slot-title="Khớp cắn chính diện" data-slot-icon="intraoral-frontal-photo" role="button" tabindex="0">
+              <div class="slot-card-top">
+                <img class="slot-3d-icon" src="assets/icons/png/intraoral-frontal-photo.png" alt="Khớp cắn chính diện" draggable="false" />
+                <span class="slot-status-badge" data-slot-badge="photo-intra-front">+ Chọn / Kéo thả</span>
+              </div>
+              <div class="slot-title">Khớp cắn chính diện</div>
+              <div class="slot-fmt-row">
+                <span class="fmt-pill">.JPG</span><span class="fmt-pill">.PNG</span><span class="fmt-pill">.WEBP</span>
+              </div>
+              <p class="slot-guide-txt">Cắn khít lồng múi tối đa, góc thẳng</p>
+            </div>
+
+            <div class="import-slot-card" id="slot-photo-intra-side" data-slot-id="photo-intra-side" data-slot-key="image-intraoral" data-slot-exts="jpg,jpeg,png,webp" data-accept=".jpg,.jpeg,.png,.webp" data-slot-title="Khớp cắn mặt bên (T/P)" data-slot-icon="anterior-crossbite-view" role="button" tabindex="0">
+              <div class="slot-card-top">
+                <img class="slot-3d-icon" src="assets/icons/png/anterior-crossbite-view.png" alt="Khớp cắn mặt bên" draggable="false" />
+                <span class="slot-status-badge" data-slot-badge="photo-intra-side">+ Chọn / Kéo thả</span>
+              </div>
+              <div class="slot-title">Khớp cắn mặt bên (T/P)</div>
+              <div class="slot-fmt-row">
+                <span class="fmt-pill">.JPG</span><span class="fmt-pill">.PNG</span><span class="fmt-pill">.WEBP</span>
+              </div>
+              <p class="slot-guide-txt">Khớp cắn nghiêng bên trái &amp; bên phải</p>
+            </div>
+
+            <div class="import-slot-card" id="slot-photo-occlusal-upper" data-slot-id="photo-occlusal-upper" data-slot-key="image-occlusal" data-slot-exts="jpg,jpeg,png,webp" data-accept=".jpg,.jpeg,.png,.webp" data-slot-title="Mặt nhai hàm trên" data-slot-icon="maxillary-arch-mirror" role="button" tabindex="0">
+              <div class="slot-card-top">
+                <img class="slot-3d-icon" src="assets/icons/png/maxillary-arch-mirror.png" alt="Mặt nhai hàm trên" draggable="false" />
+                <span class="slot-status-badge" data-slot-badge="photo-occlusal-upper">+ Chọn / Kéo thả</span>
+              </div>
+              <div class="slot-title">Mặt nhai hàm trên</div>
+              <div class="slot-fmt-row">
+                <span class="fmt-pill">.JPG</span><span class="fmt-pill">.PNG</span><span class="fmt-pill">.WEBP</span>
+              </div>
+              <p class="slot-guide-txt">Chụp gương cung hàm trên (Upper Occlusal)</p>
+            </div>
+
+            <div class="import-slot-card" id="slot-photo-occlusal-lower" data-slot-id="photo-occlusal-lower" data-slot-key="image-occlusal" data-slot-exts="jpg,jpeg,png,webp" data-accept=".jpg,.jpeg,.png,.webp" data-slot-title="Mặt nhai hàm dưới" data-slot-icon="mandibular-arch-mirror" role="button" tabindex="0">
+              <div class="slot-card-top">
+                <img class="slot-3d-icon" src="assets/icons/png/mandibular-arch-mirror.png" alt="Mặt nhai hàm dưới" draggable="false" />
+                <span class="slot-status-badge" data-slot-badge="photo-occlusal-lower">+ Chọn / Kéo thả</span>
+              </div>
+              <div class="slot-title">Mặt nhai hàm dưới</div>
+              <div class="slot-fmt-row">
+                <span class="fmt-pill">.JPG</span><span class="fmt-pill">.PNG</span><span class="fmt-pill">.WEBP</span>
+              </div>
+              <p class="slot-guide-txt">Chụp gương cung hàm dưới (Lower Occlusal)</p>
+            </div>
+
+            <div class="import-slot-card" id="slot-photo-detail" data-slot-id="photo-detail" data-slot-key="image-intraoral" data-slot-exts="jpg,jpeg,png,webp" data-accept=".jpg,.jpeg,.png,.webp" data-slot-title="Ảnh cận cảnh / Overjet" data-slot-icon="occlusal-view-upper-lower" role="button" tabindex="0">
+              <div class="slot-card-top">
+                <img class="slot-3d-icon" src="assets/icons/png/occlusal-view-upper-lower.png" alt="Cận cảnh / Overjet" draggable="false" />
+                <span class="slot-status-badge" data-slot-badge="photo-detail">+ Chọn / Kéo thả</span>
+              </div>
+              <div class="slot-title">Cận cảnh / Overjet</div>
+              <div class="slot-fmt-row">
+                <span class="fmt-pill">.JPG</span><span class="fmt-pill">.PNG</span><span class="fmt-pill">.WEBP</span>
+              </div>
+              <p class="slot-guide-txt">Độ cắn chìa, cắn ngược hoặc chi tiết răng</p>
+            </div>
+          </div>
+
+          <div class="import-slots-group-head">
+            <span>3. Phim X-quang, Video động &amp; Hồ sơ</span>
+            <small>Hỗ trợ stream video &amp; giải nén gói .ZIP tự động</small>
+          </div>
+          <div class="import-slots-grid">
+            <div class="import-slot-card" id="slot-xray-opg" data-slot-id="xray-opg" data-slot-key="image-radiograph" data-slot-exts="jpg,jpeg,png,webp" data-accept=".jpg,.jpeg,.png,.webp" data-slot-title="Phim toàn cảnh OPG" data-slot-icon="panoramic-opg" role="button" tabindex="0">
+              <div class="slot-card-top">
+                <img class="slot-3d-icon" src="assets/icons/png/panoramic-opg.png" alt="Phim toàn cảnh OPG" draggable="false" />
+                <span class="slot-status-badge" data-slot-badge="xray-opg">+ Chọn / Kéo thả</span>
+              </div>
+              <div class="slot-title">Phim toàn cảnh (OPG)</div>
+              <div class="slot-fmt-row">
+                <span class="fmt-pill">.JPG</span><span class="fmt-pill">.PNG</span><span class="fmt-pill">.WEBP</span>
+              </div>
+              <p class="slot-guide-txt">Panorama toàn hàm đã ẩn danh</p>
+            </div>
+
+            <div class="import-slot-card" id="slot-xray-ceph" data-slot-id="xray-ceph" data-slot-key="image-radiograph" data-slot-exts="jpg,jpeg,png,webp" data-accept=".jpg,.jpeg,.png,.webp" data-slot-title="Phim sọ nghiêng / PA (Ceph)" data-slot-icon="lateral-cephalogram" role="button" tabindex="0">
+              <div class="slot-card-top">
+                <img class="slot-3d-icon" src="assets/icons/png/lateral-cephalogram.png" alt="Phim Ceph" draggable="false" />
+                <span class="slot-status-badge" data-slot-badge="xray-ceph">+ Chọn / Kéo thả</span>
+              </div>
+              <div class="slot-title">Phim Ceph (Nghiêng / PA)</div>
+              <div class="slot-fmt-row">
+                <span class="fmt-pill">.JPG</span><span class="fmt-pill">.PNG</span><span class="fmt-pill">.WEBP</span>
+              </div>
+              <p class="slot-guide-txt">Phim đo sọ phân tích xương hàm</p>
+            </div>
+
+            <div class="import-slot-card" id="slot-video" data-slot-id="video" data-slot-key="video" data-slot-exts="mp4,webm,mov" data-accept=".mp4,.webm,.mov" data-slot-title="Video động lâm sàng" data-slot-icon="dynamic-occlusion-smile-arc" role="button" tabindex="0">
+              <div class="slot-card-top">
+                <img class="slot-3d-icon" src="assets/icons/png/dynamic-occlusion-smile-arc.png" alt="Video động lâm sàng" draggable="false" />
+                <span class="slot-status-badge" data-slot-badge="video">+ Chọn / Kéo thả</span>
+              </div>
+              <div class="slot-title">Video động lâm sàng</div>
+              <div class="slot-fmt-row">
+                <span class="fmt-pill">.MP4</span><span class="fmt-pill">.WEBM</span><span class="fmt-pill">.MOV</span>
+              </div>
+              <p class="slot-guide-txt">Video nụ cười, há miệng, vận động hàm (720p–1080p)</p>
+            </div>
+
+            <div class="import-slot-card" id="slot-report" data-slot-id="report" data-slot-key="report-or-zip" data-slot-exts="pdf,zip" data-accept=".pdf,.zip" data-slot-title="Báo cáo PDF / Gói .ZIP" data-slot-icon="digital-case-summary" role="button" tabindex="0">
+              <div class="slot-card-top">
+                <img class="slot-3d-icon" src="assets/icons/png/digital-case-summary.png" alt="Báo cáo PDF / Gói .ZIP" draggable="false" />
+                <span class="slot-status-badge" data-slot-badge="report">+ Chọn / Kéo thả</span>
+              </div>
+              <div class="slot-title">Báo cáo PDF / Gói .ZIP</div>
+              <div class="slot-fmt-row">
+                <span class="fmt-pill">.PDF</span><span class="fmt-pill">.ZIP</span>
+              </div>
+              <p class="slot-guide-txt">Bệnh án PDF hoặc gói .ZIP tự phân loại cả ca</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="dropzone-box dropzone-compact" id="up-dropzone">
+          <strong id="up-file-label">Hoặc kéo thả lẫn nhiều định dạng / 1 file .ZIP chung vào đây</strong>
+          <span class="dropzone-sub">Hỗ trợ đọc <code class="mono">mmcr_manifest.json</code> trong .ZIP (hoặc tự nhận diện theo thư mục / tên file) để đưa về đúng 16 mục &amp; mốc khám</span>
+        </div>
+
+        <div class="import-queue-wrap" id="import-queue-wrap" hidden>
+          <div class="import-queue-head">
+            <strong id="import-queue-count">0 files staged</strong>
+            <button type="button" class="chip-sm" id="btn-clear-queue">Clear All</button>
+          </div>
+          <div class="import-queue-list" id="import-queue-list"></div>
+        </div>
+
+        <div class="import-progress-wrap" id="import-progress-wrap" hidden>
+          <div class="import-progress-bar"><div class="import-progress-fill" id="import-progress-fill"></div></div>
+          <span id="import-progress-text" style="font-size:11.5px;color:var(--cyan);">Importing...</span>
+        </div>
+
+        <div class="gov-warn-box">
+          Reminder: Remove un-anonymized patient names or national IDs before uploading. All files receive SHA-256 checksums.
+        </div>
+        <div class="modal-actions-end">
+          <button type="button" class="btn-ghost" data-close-modal="upload-modal">Cancel</button>
+          <button type="button" class="btn-primary-glow" id="up-submit-btn" disabled>Import Selected Assets</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: NEW PATIENT CASE -->
+  <div class="mmcr-modal" id="new-patient-modal" hidden>
+    <div class="modal-backdrop" data-close-modal="new-patient-modal"></div>
+    <div class="modal-panel modal-md">
+      <div class="modal-header">
+        <div>
+          <span class="modal-eyebrow">NEW DE-IDENTIFIED RECORD</span>
+          <h3>Create Patient Case</h3>
+        </div>
+        <button type="button" class="modal-close" data-close-modal="new-patient-modal">✕</button>
+      </div>
+      <form class="modal-body upload-form" id="new-patient-form">
+        <div class="form-row-2">
+          <label class="form-field">
+            <span>De-identified ID</span>
+            <input type="text" id="np-id" placeholder="VH-2025-003" required />
+          </label>
+          <label class="form-field">
+            <span>Case Badge</span>
+            <input type="text" id="np-badge" placeholder="Case #003" required />
+          </label>
+        </div>
+        <div class="form-row-2">
+          <label class="form-field">
+            <span>Age</span>
+            <input type="number" id="np-age" value="24" min="1" max="120" required />
+          </label>
+          <label class="form-field">
+            <span>Gender</span>
+            <select id="np-gender">
+              <option value="Female">Female</option>
+              <option value="Male">Male</option>
+            </select>
+          </label>
+        </div>
+        <label class="form-field">
+          <span>Primary Clinical Diagnosis</span>
+          <input type="text" id="np-diagnosis" placeholder="e.g. Skeletal Class II with Retrognathia" required />
+        </label>
+        <label class="form-field">
+          <span>Key Findings (comma separated)</span>
+          <input type="text" id="np-findings" placeholder="Mandibular retrognathia, Increased overjet, Convex profile" />
+        </label>
+        <div class="modal-actions-end">
+          <button type="button" class="btn-ghost" data-close-modal="new-patient-modal">Cancel</button>
+          <button type="submit" class="btn-primary-glow">Create Case</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: EDIT PATIENT RECORD -->
+  <div class="mmcr-modal" id="edit-patient-modal" hidden>
+    <div class="modal-backdrop" data-close-modal="edit-patient-modal"></div>
+    <div class="modal-panel modal-md">
+      <div class="modal-header">
+        <div>
+          <span class="modal-eyebrow">PATIENT STUDIO • UPDATE RECORD</span>
+          <h3>Edit Patient Record</h3>
+        </div>
+        <button type="button" class="modal-close" data-close-modal="edit-patient-modal">✕</button>
+      </div>
+      <form class="modal-body upload-form" id="edit-patient-form">
+        <div class="form-row-2">
+          <label class="form-field">
+            <span>Patient ID (De-identified)</span>
+            <input type="text" id="ep-id" readonly style="opacity:0.75;" />
+          </label>
+          <label class="form-field">
+            <span>Case Badge</span>
+            <input type="text" id="ep-badge" required />
+          </label>
+        </div>
+        <div class="form-row-2">
+          <label class="form-field">
+            <span>Status</span>
+            <select id="ep-status">
+              <option value="Complete">Complete</option>
+              <option value="In Progress">In Progress</option>
+              <option value="Follow-up">Follow-up</option>
+            </select>
+          </label>
+          <label class="form-field">
+            <span>Age</span>
+            <input type="number" id="ep-age" min="1" max="120" required />
+          </label>
+        </div>
+        <div class="form-row-2">
+          <label class="form-field">
+            <span>Gender</span>
+            <select id="ep-gender">
+              <option value="Female">Female</option>
+              <option value="Male">Male</option>
+            </select>
+          </label>
+          <label class="form-field">
+            <span>Primary Diagnosis</span>
+            <input type="text" id="ep-diagnosis" required />
+          </label>
+        </div>
+        <label class="form-field">
+          <span>Key Findings (comma separated)</span>
+          <input type="text" id="ep-findings" />
+        </label>
+        <label class="form-field">
+          <span>Chief Complaint / Clinical Note</span>
+          <input type="text" id="ep-complaint" />
+        </label>
+        <div class="modal-actions-end">
+          <button type="button" class="btn-ghost" data-close-modal="edit-patient-modal">Cancel</button>
+          <button type="submit" class="btn-primary-glow">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD ENCOUNTER / VISIT -->
+  <div class="mmcr-modal" id="new-encounter-modal" hidden>
+    <div class="modal-backdrop" data-close-modal="new-encounter-modal"></div>
+    <div class="modal-panel modal-md">
+      <div class="modal-header">
+        <div>
+          <span class="modal-eyebrow">PATIENT STUDIO • LONGITUDINAL TIMEPOINT</span>
+          <h3>Add Clinical Encounter</h3>
+        </div>
+        <button type="button" class="modal-close" data-close-modal="new-encounter-modal">✕</button>
+      </div>
+      <form class="modal-body upload-form" id="new-encounter-form">
+        <input type="hidden" id="ne-patient-id" />
+        <div class="form-row-2">
+          <label class="form-field">
+            <span>Visit Date</span>
+            <input type="date" id="ne-date" required />
+          </label>
+          <label class="form-field">
+            <span>Treatment Phase</span>
+            <select id="ne-phase">
+              <option value="baseline">Baseline (Initial)</option>
+              <option value="scan">Scan &amp; Data Collection</option>
+              <option value="planning">Treatment Planning</option>
+              <option value="follow_up" selected>Follow-up</option>
+            </select>
+          </label>
+        </div>
+        <label class="form-field">
+          <span>Encounter Title</span>
+          <input type="text" id="ne-title" placeholder="e.g. Post-Op 3 Months Review" required />
+        </label>
+        <label class="form-field">
+          <span>Clinical Summary</span>
+          <input type="text" id="ne-summary" placeholder="Facial scan + occlusal balance re-evaluation" />
+        </label>
+        <div class="modal-actions-end">
+          <button type="button" class="btn-ghost" data-close-modal="new-encounter-modal">Cancel</button>
+          <button type="submit" class="btn-primary-glow">Add Encounter</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: EDIT ASSET METADATA -->
+  <div class="mmcr-modal" id="edit-asset-modal" hidden>
+    <div class="modal-backdrop" data-close-modal="edit-asset-modal"></div>
+    <div class="modal-panel modal-md">
+      <div class="modal-header">
+        <div>
+          <span class="modal-eyebrow">DATA STUDIO • ASSET METADATA</span>
+          <h3>Edit Asset Details</h3>
+        </div>
+        <button type="button" class="modal-close" data-close-modal="edit-asset-modal">✕</button>
+      </div>
+      <form class="modal-body upload-form" id="edit-asset-form">
+        <input type="hidden" id="ea-id" />
+        <input type="hidden" id="ea-patient-id" />
+        <label class="form-field">
+          <span>Asset Title</span>
+          <input type="text" id="ea-title" required />
+        </label>
+        <div class="form-row-2">
+          <label class="form-field">
+            <span>View Tag / Note</span>
+            <input type="text" id="ea-viewtag" placeholder="e.g. Frontal Rest / Upper Arch" />
+          </label>
+          <label class="form-field">
+            <span>Device / Capture Source</span>
+            <input type="text" id="ea-vendor" placeholder="e.g. Scaniverse / Medit i700" />
+          </label>
+        </div>
+        <div class="form-row-2">
+          <label class="form-field">
+            <span>Linked Encounter</span>
+            <select id="ea-encounter"></select>
+          </label>
+          <label class="form-field">
+            <span>Phase</span>
+            <select id="ea-phase">
+              <option value="baseline">Baseline</option>
+              <option value="scan">Scan</option>
+              <option value="planning">Planning</option>
+              <option value="follow_up">Follow-up</option>
+            </select>
+          </label>
+        </div>
+        <div class="modal-actions-end">
+          <button type="button" class="btn-ghost" data-close-modal="edit-asset-modal">Cancel</button>
+          <button type="submit" class="btn-primary-glow">Save Asset</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- AUTHENTICATION GATE OVERLAY -->
+  <div class="auth-gate" id="auth-gate" hidden>
+    <div class="auth-gate-backdrop"></div>
+    <div class="auth-card">
+      <button type="button" class="theme-toggle-btn auth-theme-btn" id="btn-auth-theme-toggle" title="Đổi giao diện Sáng / Tối">
+        <span class="theme-icon" aria-hidden="true">☀</span>
+        <span class="theme-label">Sáng</span>
+      </button>
+
+      <div class="auth-brand-col">
+        <div class="auth-logo-ring">
+          <img src="./assets/icons/png/patient-twin-vision.png" alt="MMCR Logo" />
+        </div>
+        <span class="auth-eyebrow">DIGITAL PATIENT TWIN • CLINIC PORTAL</span>
+        <h2>Multimodal Medical Case Record</h2>
+        <p>Hệ thống quản lý hồ sơ nha khoa đa phương thức: 3D Facial Scan, Intraoral Scan (IOS) và CBCT STL chuẩn hóa trên Laptop, iPad và Web Cloud.</p>
+        <div class="auth-feature-list">
+          <span>✓ Phân quyền HMAC Session &amp; Audit Log</span>
+          <span>✓ Dark / Light Mode cho phòng tối &amp; phòng khám sáng</span>
+          <span>✓ Điều khiển chạm 3D đa chiều tối ưu iPad &amp; Laptop</span>
+        </div>
+      </div>
+
+      <div class="auth-form-col">
+        <div class="auth-form-head">
+          <h3>Đăng nhập hệ thống</h3>
+          <p>Nhập tài khoản bác sĩ hoặc chọn tài khoản trải nghiệm bên dưới.</p>
+        </div>
+
+        <form id="login-form" class="auth-form" autocomplete="on">
+          <label class="form-field">
+            <span>Tên đăng nhập</span>
+            <input type="text" id="login-username" name="username" autocomplete="username" placeholder="admin / doctor / researcher / viewer" required />
+          </label>
+          <label class="form-field">
+            <span>Mật khẩu</span>
+            <div class="pw-input-wrap">
+              <input type="password" id="login-password" name="password" autocomplete="current-password" placeholder="Nhập mật khẩu..." required />
+              <button type="button" class="pw-eye-btn" id="btn-toggle-pw" aria-label="Hiện/Ẩn mật khẩu">👁</button>
+            </div>
+          </label>
+          <label class="inline-check">
+            <input type="checkbox" id="login-remember" checked />
+            <span>Ghi nhớ phiên đăng nhập (7 ngày)</span>
+          </label>
+          <div class="auth-error-banner" id="login-error" hidden></div>
+          <button type="submit" class="btn-primary-glow auth-submit-btn" id="btn-login-submit">Đăng nhập vào Studio →</button>
+        </form>
+
+        <div class="auth-demo-box" id="login-demo-pills">
+          <small>Tài khoản dùng nhanh (1 chạm):</small>
+          <div class="auth-demo-grid">
+            <button type="button" class="chip-sm" data-demo-user="admin">Admin • Trưởng khoa</button>
+            <button type="button" class="chip-sm" data-demo-user="doctor">Clinician • Bác sĩ</button>
+            <button type="button" class="chip-sm" data-demo-user="viewer">Viewer • Chỉ xem</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ACCOUNT, THEME & RBAC SETTINGS MODAL -->
+  <div class="mmcr-modal" id="account-modal" hidden>
+    <div class="modal-backdrop" data-close-modal="account-modal"></div>
+    <div class="modal-panel modal-md">
+      <div class="modal-header">
+        <div>
+          <span class="modal-eyebrow">TÀI KHOẢN &amp; BẢO MẬT</span>
+          <h3>Hồ sơ &amp; Quản trị Truy cập</h3>
+        </div>
+        <button type="button" class="modal-close" data-close-modal="account-modal">✕</button>
+      </div>
+      <div class="modal-body upload-form">
+        <div class="account-hero-card">
+          <div class="profile-avatar account-avatar-lg" id="acc-avatar">HT</div>
+          <div style="flex:1;min-width:0;">
+            <strong id="acc-name" style="font-size:15px;display:block;">Dr. Hieu Truong</strong>
+            <span class="mono" id="acc-username" style="font-size:12px;color:var(--text-muted);">@admin</span>
+          </div>
+          <span class="hud-badge" id="acc-role-badge">Admin</span>
+        </div>
+
+        <div class="account-section-box">
+          <strong style="font-size:13px;">Giao diện &amp; Chế độ Hiển thị</strong>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
+            <button type="button" class="chip-sm" data-set-theme="dark">🌙 Tối (Phòng đọc phim)</button>
+            <button type="button" class="chip-sm" data-set-theme="light">☀ Sáng (Phòng khám ban ngày)</button>
+          </div>
+        </div>
+
+        <form id="change-pw-form" class="account-section-box upload-form">
+          <strong style="font-size:13px;">Đổi mật khẩu tài khoản</strong>
+          <div class="form-row-2">
+            <label class="form-field">
+              <span>Mật khẩu hiện tại</span>
+              <input type="password" id="cp-current" required />
+            </label>
+            <label class="form-field">
+              <span>Mật khẩu mới (≥ 6 ký tự)</span>
+              <input type="password" id="cp-new" minlength="6" required />
+            </label>
+          </div>
+          <div style="display:flex;justify-content:flex-end;">
+            <button type="submit" class="btn-ghost">Cập nhật mật khẩu</button>
+          </div>
+        </form>
+
+        <div id="admin-users-panel" class="account-section-box upload-form" hidden>
+          <strong style="font-size:13px;">Quản lý Nhân sự (Admin)</strong>
+          <div id="admin-users-list" class="admin-users-list"></div>
+          <form id="admin-create-user-form" class="upload-form" style="margin-top:6px;">
+            <div class="form-row-2">
+              <label class="form-field">
+                <span>Username mới</span>
+                <input type="text" id="nu-username" placeholder="e.g. bs_lan" required />
+              </label>
+              <label class="form-field">
+                <span>Họ tên hiển thị</span>
+                <input type="text" id="nu-name" placeholder="BS. Lan Anh" required />
+              </label>
+            </div>
+            <div class="form-row-2">
+              <label class="form-field">
+                <span>Vai trò (RBAC)</span>
+                <select id="nu-role">
+                  <option value="Clinician">Clinician (Bác sĩ)</option>
+                  <option value="Researcher">Researcher (Nghiên cứu)</option>
+                  <option value="Viewer">Viewer (Chỉ xem)</option>
+                  <option value="Admin">Admin (Quản trị)</option>
+                </select>
+              </label>
+              <label class="form-field">
+                <span>Mật khẩu khởi tạo</span>
+                <input type="password" id="nu-password" minlength="6" required />
+              </label>
+            </div>
+            <div style="display:flex;justify-content:flex-end;">
+              <button type="submit" class="btn-primary-glow">+ Tạo / Cập nhật tài khoản</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="modal-actions-end" style="justify-content:space-between;padding-top:4px;">
+          <button type="button" class="btn-ghost" data-close-modal="account-modal">Đóng</button>
+          <button type="button" class="btn-danger-soft" id="btn-logout">⎋ Đăng xuất</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- IPAD / TABLET BOTTOM QUICK-NAV DOCK -->
+  <nav class="tablet-bottom-dock" id="tablet-bottom-dock" aria-label="Điều hướng nhanh iPad">
+    <button type="button" class="dock-btn active" data-view="dashboard">
+      <img src="./assets/icons/png/3d-facial-scan.png" alt="" />
+      <span>Dashboard</span>
+    </button>
+    <button type="button" class="dock-btn" data-view="overview">
+      <img src="./assets/icons/png/digital-case-summary.png" alt="" />
+      <span>Tổng quan</span>
+    </button>
+    <button type="button" class="dock-btn" data-view="cases">
+      <img src="./assets/icons/png/patient-info-id.png" alt="" />
+      <span>Hồ sơ</span>
+    </button>
+    <button type="button" class="dock-btn" data-view="data">
+      <img src="./assets/icons/png/cloud-sync-and-backup.png" alt="" />
+      <span>Kho Data</span>
+    </button>
+    <button type="button" class="dock-btn" data-view="models">
+      <img src="./assets/icons/png/ios-model.png" alt="" />
+      <span>3D Studio</span>
+    </button>
+    <button type="button" class="dock-btn" id="btn-dock-menu" aria-label="Mở Menu">
+      <span class="dock-menu-glyph">☰</span>
+      <span>Menu</span>
+    </button>
+  </nav>
+
+  <!-- IPAD / MOBILE QR LAUNCH MODAL -->
+  <div class="mmcr-modal" id="ipad-qr-modal" hidden>
+    <div class="modal-backdrop" data-close-modal="ipad-qr-modal"></div>
+    <div class="modal-panel modal-md">
+      <div class="modal-header">
+        <div>
+          <span class="modal-eyebrow">MMCR IPADOS &amp; MOBILE EDITION</span>
+          <h3>Mở nhanh trên iPad / Điện thoại</h3>
+        </div>
+        <button type="button" class="modal-close" data-close-modal="ipad-qr-modal">✕</button>
+      </div>
+      <div class="modal-body upload-form">
+        <p style="margin:0;font-size:13px;color:var(--text-muted);line-height:1.45;">
+          Dùng Camera trên iPad quét mã QR bên dưới (chung mạng Wi-Fi hoặc qua Internet) để mở giao diện cảm ứng iPad trực tiếp với đầy đủ 3D Studio, Bệnh nhân, Ảnh/MPR và Chụp tải lên.
+        </p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="chip-sm active" id="btn-ipad-mode-lan">Wi-Fi nội bộ (LAN)</button>
+          <button type="button" class="chip-sm" id="btn-ipad-mode-pub">Internet (Cloudflare / Cloud)</button>
+        </div>
+        <div class="ipad-qr-box" id="ipad-qr-frame"></div>
+        <div class="mono ipad-qr-url-box" id="ipad-qr-url">http://localhost:8123/ipad</div>
+        <div class="modal-actions-end" style="justify-content:space-between;flex-wrap:wrap;">
+          <button type="button" class="btn-ghost" id="btn-copy-ipad-url">Sao chép link</button>
+          <a href="./ipad" class="btn-primary-glow" id="btn-preview-ipad" style="text-decoration:none;">Mở giao diện iPad ngay →</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

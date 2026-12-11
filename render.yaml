@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: mmcr-digital-patient-twin
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "8123"
+      - key: MMCR_DATA_DIR
+        value: /var/data/mmcr
+      - key: DISABLE_CLOUDFLARED
+        value: "1"
+      - key: MMCR_HIDE_DEMO_HINTS
+        value: "1"
+      - key: MMCR_AUTH_SECRET
+        generateValue: true
+      - key: MMCR_ADMIN_PASSWORD
+        sync: false
+      - key: PUBLIC_BASE_URL
+        sync: false
+    disk:
+      name: mmcr-data
+      mountPath: /var/data/mmcr
+      sizeGB: 10
