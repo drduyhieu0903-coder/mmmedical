@@ -49,7 +49,7 @@ const state = {
   demoHintEnabled: true,
   patSearch: '',
   patFilter: 'all',
-  mediaCat: 'all',
+  mediaCat: 'mpr',
   mprSlice: { axial: 0.52, coronal: 0.48, sagittal: 0.5 },
   networkInfo: null,
   qrMode: 'lan'
@@ -466,18 +466,27 @@ function renderMediaTab() {
   const p = getActivePatient();
   if (!p) return;
 
-  const mprSec = document.getElementById('m-mpr-section');
-  if (mprSec) {
-    mprSec.hidden = !(state.mediaCat === 'all' || state.mediaCat === 'mpr');
-    if (!mprSec.hidden) ensureIpadCbctWorkstation(p);
-  }
+  document.querySelectorAll('[data-m-media-cat]').forEach((x) => {
+    x.classList.toggle('active', x.dataset.mMediaCat === state.mediaCat);
+  });
 
+  const mprSec = document.getElementById('m-mpr-section');
   const grid = document.getElementById('m-media-grid');
-  if (!grid) return;
   if (state.mediaCat === 'mpr') {
-    grid.innerHTML = '';
+    if (mprSec) {
+      mprSec.hidden = false;
+      ensureIpadCbctWorkstation(p);
+    }
+    if (grid) {
+      grid.hidden = true;
+      grid.innerHTML = '';
+    }
     return;
   }
+
+  if (mprSec) mprSec.hidden = true;
+  if (!grid) return;
+  grid.hidden = false;
 
   const list = (p.assets || []).filter((a) => {
     if (a.type === '3d') return false;

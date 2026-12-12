@@ -58,68 +58,46 @@
       <div class="sidebar-brand">
         <button type="button" class="sidebar-collapse-btn" id="btn-collapse-sidebar" title="Thu gọn / Mở rộng thanh bên" aria-label="Toggle sidebar rail">«</button>
         <div class="brand-logo-wrap" aria-hidden="true">
-          <img src="./assets/icons/png/patient-twin-vision.png" alt="MMCR Digital Twin Logo" class="brand-3d-img" />
+          <img src="./assets/icons/png/patient-twin-vision.png" alt="MMCR Logo" class="brand-3d-img" />
         </div>
         <div class="brand-copy">
-          <h1>Multimodal<br/>Medical Case</h1>
-          <p>Explore • Learn • Innovate</p>
+          <h1>MMCR Studio</h1>
+          <p>Hồ sơ Số Đa chiều</p>
         </div>
         <button type="button" class="sidebar-close-btn" id="btn-close-sidebar" aria-label="Close menu">✕</button>
       </div>
 
       <nav class="sidebar-nav" id="sidebar-nav">
+        <div class="nav-group-label">CHẾ ĐỘ QUAN SÁT</div>
         <button type="button" class="nav-item active" data-view="dashboard">
           <img src="./assets/icons/png/3d-facial-scan.png" alt="" class="nav-icon-3d" />
-          <span>Patient Dashboard</span>
-        </button>
-        <button type="button" class="nav-item" data-view="overview">
-          <img src="./assets/icons/png/digital-case-summary.png" alt="" class="nav-icon-3d" />
-          <span>Cohort Overview</span>
-          <span class="nav-count-pill" id="nav-patient-count">4</span>
-        </button>
-        <button type="button" class="nav-item" data-view="cases">
-          <img src="./assets/icons/png/patient-info-id.png" alt="" class="nav-icon-3d" />
-          <span>Patient Studio</span>
-        </button>
-        <button type="button" class="nav-item" data-view="data">
-          <img src="./assets/icons/png/cloud-sync-and-backup.png" alt="" class="nav-icon-3d" />
-          <span>Data Studio</span>
+          <span>Quan sát Lâm sàng</span>
         </button>
         <button type="button" class="nav-item" data-view="models">
           <img src="./assets/icons/png/ios-model.png" alt="" class="nav-icon-3d" />
-          <span>3D Studio</span>
+          <span>3D Đa chiều (3 Model)</span>
         </button>
         <button type="button" class="nav-item" data-view="cbct">
           <img src="./assets/icons/png/cbct-3d-scan.png" alt="" class="nav-icon-3d" />
-          <span>CBCT Studio</span>
+          <span>CBCT &amp; Multislice</span>
         </button>
-        <button type="button" class="nav-item" data-view="media">
-          <img src="./assets/icons/png/medical-history-case.png" alt="" class="nav-icon-3d" />
-          <span>Media Center</span>
+
+        <div class="nav-group-label">HỒ SƠ &amp; DỮ LIỆU</div>
+        <button type="button" class="nav-item" data-view="cases">
+          <img src="./assets/icons/png/patient-info-id.png" alt="" class="nav-icon-3d" />
+          <span>Bệnh nhân &amp; Hồ sơ</span>
+          <span class="nav-count-pill" id="nav-patient-count">4</span>
         </button>
-        <button type="button" class="nav-item" data-view="analysis">
-          <img src="./assets/icons/png/treatment-planning-3d.png" alt="" class="nav-icon-3d" />
-          <span>Analysis Tools</span>
+        <button type="button" class="nav-item" data-view="data">
+          <img src="./assets/icons/png/cloud-sync-and-backup.png" alt="" class="nav-icon-3d" />
+          <span>Tư liệu &amp; Kho Tệp</span>
         </button>
-        <button type="button" class="nav-item" data-view="icons">
-          <img src="./assets/icons/png/orthodontic-bracket-braces.png" alt="" class="nav-icon-3d" />
-          <span>Icon Pack (104)</span>
-        </button>
-        <button type="button" class="nav-item" data-view="about">
-          <img src="./assets/icons/png/digital-case-summary.png" alt="" class="nav-icon-3d" />
-          <span>About Project</span>
+
+        <button type="button" class="nav-item nav-item-utility" data-view="about">
+          <span class="nav-glyph" aria-hidden="true">⚙</span>
+          <span>Hệ thống &amp; Tài nguyên</span>
         </button>
       </nav>
-
-      <div class="sidebar-twin-card">
-        <div class="twin-silhouette" aria-hidden="true">
-          <img src="./assets/icons/png/anatomy-bone-avatar-3d.png" alt="Digital Patient Twin Vision" class="twin-card-3d-img" />
-        </div>
-        <div class="twin-caption">
-          <span>Digital Patient Twin Vision</span>
-          <strong>From Data<br/>to Deeper Insight</strong>
-        </div>
-      </div>
     </aside>
     <div class="sidebar-backdrop" id="sidebar-backdrop" hidden></div>
 
@@ -131,46 +109,34 @@
           <button type="button" class="mobile-menu-btn" id="btn-open-sidebar" aria-label="Open Navigation">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
           </button>
+          <select id="topbar-patient-select" class="topbar-patient-select" aria-label="Chọn ca bệnh"></select>
           <div class="global-search">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-            <input type="text" id="global-search-input" placeholder="Search for patient cases, 3D scans, encounters..." />
+            <input type="text" id="global-search-input" placeholder="Tìm nhanh ca bệnh, mô hình 3D, lát cắt..." />
             <div class="search-results-popover" id="search-results-popover" hidden></div>
           </div>
-          <select id="topbar-patient-select" class="topbar-patient-select" aria-label="Switch active patient"></select>
-          <span class="gov-pill" title="Non-diagnostic educational & demonstration dataset">SYNTHETIC / DE-IDENTIFIED DEMO</span>
         </div>
 
         <div class="topbar-right">
-          <div class="cf-status-group">
-            <button type="button" class="cf-pill starting" id="cf-pill-btn" title="Copy Cloudflare public share URL">
-              <span class="cf-dot"></span>
-              <span id="cf-pill-text">Cloudflare Connecting...</span>
-            </button>
-            <button type="button" class="icon-chip-btn" id="btn-cf-refresh" title="Rotate Cloudflare Tunnel URL" aria-label="Refresh Cloudflare URL">↻</button>
-          </div>
-
-          <button type="button" class="btn-add-asset" id="btn-open-upload" title="Import 3D Scans, Photos, Videos, Folders, or .ZIP Patient Bundles">
-            <img src="./assets/icons/png/cloud-sync-and-backup.png" alt="" class="mini-icon-3d" />
-            <span>+ Import Data / ZIP</span>
+          <button type="button" class="btn-add-asset" id="btn-open-upload" title="Tải nhanh 3D, Ảnh, Video, Thư mục hoặc .ZIP">
+            <span>+ Tải dữ liệu</span>
           </button>
 
           <div class="device-mode-switch" id="device-mode-switch" role="group" aria-label="Chuyển phiên bản Máy tính hoặc iPad">
             <span class="dms-btn active" aria-current="page">🖥 Máy tính</span>
             <button type="button" class="dms-btn" id="btn-switch-to-ipad" title="Chuyển ngay sang giao diện cảm ứng iPad / Mobile">📱 iPad</button>
           </div>
-          <button type="button" class="icon-chip-btn" id="btn-open-ipad-qr" title="Lấy mã QR mở nhanh trên iPad khác qua Wi-Fi" aria-label="QR mở bản iPad">QR</button>
+          <button type="button" class="btn-share-qr-top" id="btn-open-ipad-qr" title="Chia sẻ link &amp; mã QR mở trên iPad / Điện thoại" aria-label="Chia sẻ &amp; QR">
+            <span class="share-live-dot" id="topbar-share-dot"></span>
+            <span>Chia sẻ / QR</span>
+          </button>
 
           <button type="button" class="theme-toggle-btn" id="btn-theme-toggle" title="Chuyển chế độ Sáng / Tối (Dark / Light Mode)" aria-label="Toggle Dark or Light Mode">
             <span class="theme-icon" id="theme-toggle-icon" aria-hidden="true">☀</span>
             <span class="theme-label" id="theme-toggle-label">Sáng</span>
           </button>
 
-          <button type="button" class="bell-btn" id="btn-notifications" title="Audit & Activity">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
-            <span class="bell-count" id="bell-count">3</span>
-          </button>
-
-          <button type="button" class="profile-chip" id="btn-account-menu" title="Tài khoản, Đổi mật khẩu & Đăng xuất">
+          <button type="button" class="profile-chip" id="btn-account-menu" title="Tài khoản, Đổi mật khẩu &amp; Đăng xuất">
             <div class="profile-avatar" id="profile-avatar">HT</div>
             <div class="profile-meta">
               <strong id="profile-name">Dr. Hieu Truong</strong>
@@ -186,74 +152,87 @@
         <!-- VIEW 1: PATIENT DASHBOARD (Default Mockup Layout) -->
         <section id="view-dashboard" class="route-view active">
           <div class="dashboard-top-grid">
-            <!-- LEFT: PATIENT SUMMARY CARD -->
+            <!-- LEFT: PATIENT SUMMARY + TIMELINE CARD -->
             <article class="glass-card patient-summary-card">
               <div class="patient-card-head">
                 <div class="case-badge-pill">
-                  <img src="./assets/icons/png/medical-history-case.png" alt="" class="mini-icon-3d" />
                   <span id="p-case-badge">Case #001</span>
                 </div>
                 <span class="status-complete-pill" id="p-status-pill">● Complete</span>
               </div>
 
               <div class="patient-identity-row">
-                <div class="patient-photo-frame" title="De-identified 3D Patient Avatar">
+                <div class="patient-photo-frame" title="Ảnh đại diện ẩn danh">
                   <img id="p-avatar-img" alt="De-identified Patient Avatar" />
-                  <button type="button" class="avatar-mode-btn" id="btn-cycle-avatar" title="Switch Avatar Mode (3D Portrait / Hologram / Bone)">✦</button>
+                  <button type="button" class="avatar-mode-btn" id="btn-cycle-avatar" title="Đổi kiểu hiển thị (Chân dung / Hologram / Xương)">✦</button>
                 </div>
                 <div class="patient-fields">
                   <div class="pf-item">
-                    <label>Patient ID</label>
+                    <label>Mã hồ sơ</label>
                     <strong id="p-id" class="mono">VH-2025-001</strong>
                   </div>
                   <div class="pf-item">
-                    <label>Age / Gender</label>
+                    <label>Tuổi / Giới</label>
                     <strong id="p-age-gender">20 / Female</strong>
                   </div>
                   <div class="pf-item">
-                    <label>Diagnosis</label>
+                    <label>Chẩn đoán</label>
                     <span id="p-diagnosis" class="diagnosis-text">Class III Malocclusion with Mandibular Prognathism</span>
                   </div>
                 </div>
               </div>
 
               <div class="patient-subtabs" id="patient-subtabs">
-                <button type="button" class="subtab-btn active" data-subtab="overview">Overview</button>
-                <button type="button" class="subtab-btn" data-subtab="clinical">Clinical Info</button>
-                <button type="button" class="subtab-btn" data-subtab="plan">Treatment Plan</button>
+                <button type="button" class="subtab-btn active" data-subtab="overview">Tóm tắt</button>
+                <button type="button" class="subtab-btn" data-subtab="clinical">Lâm sàng</button>
+                <button type="button" class="subtab-btn" data-subtab="plan">Kế hoạch</button>
+                <button type="button" class="subtab-btn" data-subtab="timeline">Mốc khám</button>
               </div>
 
               <div class="patient-subtab-body" id="patient-subtab-body"></div>
             </article>
 
-            <!-- CENTER: MAIN 3D VIEWER STAGE -->
+            <!-- RIGHT: OBSERVATION-FIRST 3D STAGE -->
             <article class="glass-card viewer-stage-card" id="viewer-stage-card">
               <div class="viewer-topbar">
                 <div class="modality-tabs" id="modality-tabs">
-                  <button type="button" class="mod-tab active" data-modality="facial" draggable="true">
-                    <img src="./assets/icons/png/3d-facial-scan.png" alt="" class="mod-icon-3d" draggable="false" />
-                    <span>3D Facial Scan</span>
-                  </button>
-                  <button type="button" class="mod-tab" data-modality="ios" draggable="true">
-                    <img src="./assets/icons/png/intraoral-scan.png" alt="" class="mod-icon-3d" draggable="false" />
-                    <span>Intraoral Scan</span>
-                  </button>
-                  <button type="button" class="mod-tab" data-modality="cbct" draggable="true">
-                    <img src="./assets/icons/png/cbct-cone-beam-ct.png" alt="" class="mod-icon-3d" draggable="false" />
-                    <span>CBCT</span>
-                  </button>
-                  <button type="button" class="mod-tab" data-modality="exocad" draggable="true">
-                    <img src="./assets/icons/png/exocad-view.png" alt="" class="mod-icon-3d" draggable="false" />
-                    <span>Exocad View</span>
-                  </button>
-                  <button type="button" class="mod-tab mod-add-btn" id="btn-stage-add" title="Add 3D Scan to Encounter">+</button>
-                  <button type="button" class="btn-tri-launch" id="btn-launch-mpr-quick" title="Mở Trình đọc phim CBCT MPR 4 mặt phẳng (Axial • Coronal • Sagittal • OPG)">▦ CBCT MPR</button>
-                  <button type="button" class="btn-tri-launch" id="btn-launch-tri-studio" title="Mở 3D Studio Toàn màn hình (Facial + IOS + CBCT)">⛶ 3D Studio (3 Model)</button>
+                  <button type="button" class="mod-tab active" data-modality="facial" draggable="true">Khuôn mặt 3D</button>
+                  <button type="button" class="mod-tab" data-modality="ios" draggable="true">IOS Cung hàm</button>
+                  <button type="button" class="mod-tab" data-modality="cbct" draggable="true">CBCT Xương</button>
+                  <button type="button" class="mod-tab" data-modality="exocad" draggable="true">Exocad</button>
+                  <button type="button" class="mod-tab mod-add-btn" id="btn-stage-add" title="Tải thêm model 3D">+</button>
                 </div>
 
                 <div class="ios-subbar" id="ios-subbar" hidden>
-                  <button type="button" class="ios-sub-btn active" data-arch="upper"><img src="./assets/icons/png/maxillary-arch-upper.png" alt="" class="mini-icon-3d" />Upper Arch</button>
-                  <button type="button" class="ios-sub-btn" data-arch="lower"><img src="./assets/icons/png/mandibular-arch-lower.png" alt="" class="mini-icon-3d" />Lower Arch</button>
+                  <button type="button" class="ios-sub-btn active" data-arch="upper">Hàm trên</button>
+                  <button type="button" class="ios-sub-btn" data-arch="lower">Hàm dưới</button>
+                </div>
+
+                <div class="obs-mode-jump">
+                  <button type="button" class="btn-tri-launch" id="btn-launch-tri-studio" title="Mở chế độ 3D Đa chiều song song (Facial + IOS + CBCT)">⊞ 3D Đa chiều (3 Model)</button>
+                  <button type="button" class="btn-tri-launch" id="btn-launch-mpr-quick" title="Mở Trạm đọc phim CBCT &amp; Multislice">▦ CBCT &amp; Multislice</button>
+                </div>
+              </div>
+
+              <div class="stage-obs-bar" aria-label="Góc quan sát &amp; chế độ hiển thị">
+                <div class="obs-pill-group">
+                  <span class="obs-lbl">Góc:</span>
+                  <button type="button" class="chip-sm" data-stage-preset="front">Chính diện</button>
+                  <button type="button" class="chip-sm" data-stage-preset="right">Phải</button>
+                  <button type="button" class="chip-sm" data-stage-preset="left">Trái</button>
+                  <button type="button" class="chip-sm" data-stage-preset="top">Mặt nhai</button>
+                  <button type="button" class="chip-sm" data-stage-preset="iso">3/4</button>
+                </div>
+                <div class="obs-pill-group">
+                  <span class="obs-lbl">Vật liệu:</span>
+                  <button type="button" class="chip-sm active" data-stage-shade="realistic">Thực tế</button>
+                  <button type="button" class="chip-sm" data-stage-shade="clay">Thạch cao</button>
+                  <button type="button" class="chip-sm" data-stage-shade="xray">X-Ray</button>
+                  <button type="button" class="chip-sm" data-stage-shade="wireframe">Lưới</button>
+                </div>
+                <div class="obs-pill-group tools-3d-row">
+                  <button type="button" class="tool-tile-btn chip-sm" data-tool="slice">✂ Cắt lát</button>
+                  <button type="button" class="tool-tile-btn chip-sm" data-tool="superimpose">⧉ Chồng hình</button>
                 </div>
               </div>
 
@@ -269,145 +248,94 @@
                 <!-- Loading indicator -->
                 <div class="stage-loading" id="stage-loading" hidden>
                   <div class="spinner"></div>
-                  <span>Loading 3D Mesh...</span>
+                  <span>Đang tải mô hình 3D...</span>
                 </div>
 
                 <!-- Right floating vertical tool rail -->
-                <div class="stage-tool-rail" aria-label="3D Viewport Controls">
-                  <button type="button" class="rail-btn" id="tool-fullscreen" title="Fullscreen">
+                <div class="stage-tool-rail" aria-label="Công cụ khung 3D">
+                  <button type="button" class="rail-btn" id="tool-fullscreen" title="Toàn màn hình">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
                   </button>
-                  <button type="button" class="rail-btn active" id="tool-rotate" title="Toggle Auto-Rotate">
+                  <button type="button" class="rail-btn active" id="tool-rotate" title="Tự xoay">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
-                    <span>Rotate</span>
+                    <span>Xoay</span>
                   </button>
-                  <button type="button" class="rail-btn" id="tool-zoom" title="Zoom In">
+                  <button type="button" class="rail-btn" id="tool-zoom" title="Phóng to">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3M11 8v6M8 11h6"/></svg>
                     <span>Zoom</span>
                   </button>
-                  <button type="button" class="rail-btn" id="tool-pan" title="Toggle Pan Mode">
+                  <button type="button" class="rail-btn" id="tool-pan" title="Di chuyển (Pan)">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 9-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20"/></svg>
-                    <span>Pan</span>
+                    <span>Kéo</span>
                   </button>
-                  <button type="button" class="rail-btn" id="tool-reset" title="Reset Camera">
+                  <button type="button" class="rail-btn" id="tool-reset" title="Đặt lại góc nhìn">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 0 1 15.5-6.3L21 8"/><path d="M21 3v5h-5"/><path d="M3 12a9 9 0 0 0 15.5 6.3"/></svg>
                     <span>Reset</span>
                   </button>
-                  <button type="button" class="rail-btn" id="tool-measure" title="Uncalibrated Point Measure">
+                  <button type="button" class="rail-btn" id="tool-measure" title="Đo khoảng cách tương đối">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.3 8.7 8.7 21.3c-.8.8-2 .8-2.8 0L2.7 18.1c-.8-.8-.8-2 0-2.8L15.3 2.7c.8-.8 2-.8 2.8 0l3.2 3.2c.8.8.8 2 0 2.8Z"/><path d="m7.5 10.5 2 2M10.5 7.5l2 2M13.5 4.5l2 2"/></svg>
-                    <span>Measure</span>
+                    <span>Đo</span>
                   </button>
                 </div>
 
-                <!-- Interactive 3D Tool Popover (Slice / Shading / Superimpose / Measure) -->
+                <!-- Interactive 3D Tool Popover (Slice / Superimpose / Measure) -->
                 <div class="stage-tool-drawer" id="stage-tool-drawer" hidden></div>
 
-                <!-- Dual Stage Drag-and-Drop Overlay (shown when dragging any 3D card or OS file) -->
+                <!-- Dual Stage Drag-and-Drop Overlay -->
                 <div class="stage-dnd-overlay" id="stage-dnd-overlay" hidden>
                   <div class="stage-dnd-zone primary" id="drop-target-primary">
-                    <img src="./assets/icons/png/3d-facial-scan.png" alt="" class="dnd-zone-icon" />
-                    <strong>Load as Primary 3D</strong>
-                    <span>Replace main stage view</span>
+                    <strong>Đặt làm Model Chính</strong>
+                    <span>Thay model đang quan sát trên khung 3D</span>
                   </div>
                   <div class="stage-dnd-zone overlay" id="drop-target-overlay">
-                    <img src="./assets/icons/png/3d-mesh-superimpose.png" alt="" class="dnd-zone-icon" />
-                    <strong>Superimpose Overlay</strong>
-                    <span>Layer onto active 3D model</span>
+                    <strong>Chồng hình (Superimpose)</strong>
+                    <span>Phủ lên model hiện tại để đối chiếu</span>
                   </div>
                 </div>
 
                 <!-- Bottom-left XYZ Axis Orientation Gizmo -->
                 <canvas id="xyz-gizmo-canvas" class="xyz-gizmo" width="76" height="76"></canvas>
 
-                <!-- Bottom hint & Drag Tip -->
-                <div class="stage-hint-pill">Drag to rotate • Scroll zoom • Drop 3D card/file onto stage</div>
+                <!-- Bottom hint -->
+                <div class="stage-hint-pill">Kéo để xoay • Cuộn để zoom • Kéo thả model / file vào khung 3D</div>
               </div>
             </article>
-
-            <!-- RIGHT: LINKED 3D MODELS + 3D TOOLS -->
-            <div class="right-column-stack">
-              <article class="glass-card linked-models-card">
-                <div class="card-header-row">
-                  <div class="card-title-icon">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2"><path d="M12 2 20 6.5v11L12 22l-8-4.5v-11L12 2Z"/></svg>
-                    <h2>Linked 3D Models</h2>
-                    <span class="drag-tip-pill" title="Drag any 3D card onto the 3D stage to Load or Superimpose">⇅ Drag to Stage</span>
-                  </div>
-                  <button type="button" class="view-all-link" id="btn-view-all-models">View All →</button>
-                </div>
-                <div class="linked-models-grid" id="linked-models-grid"></div>
-              </article>
-
-              <article class="glass-card tools-3d-card">
-                <div class="card-header-row">
-                  <div class="card-title-icon">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
-                    <h2>3D Tools</h2>
-                  </div>
-                </div>
-                <div class="tools-3d-row">
-                  <button type="button" class="tool-tile-btn" data-tool="slice">
-                    <img src="./assets/icons/png/cross-section-slice.png" alt="" class="tool-icon-3d" />
-                    <span>Slice</span>
-                  </button>
-                  <button type="button" class="tool-tile-btn" data-tool="segmentation">
-                    <img src="./assets/icons/png/ai-segmentation.png" alt="" class="tool-icon-3d" />
-                    <span>Segmentation</span>
-                  </button>
-                  <button type="button" class="tool-tile-btn" data-tool="superimpose">
-                    <img src="./assets/icons/png/3d-mesh-superimpose.png" alt="" class="tool-icon-3d" />
-                    <span>Superimpose</span>
-                  </button>
-                  <button type="button" class="tool-tile-btn" data-tool="compare">
-                    <img src="./assets/icons/png/multi-view-compare.png" alt="" class="tool-icon-3d" />
-                    <span>Compare</span>
-                  </button>
-                </div>
-              </article>
-            </div>
           </div>
 
-          <!-- ROW 2: CASE FILES, VIDEO ANALYSIS, CASE TIMELINE, MOBILE QR -->
+          <!-- ROW 2: UNIFIED 3D/2D ASSETS & VIDEO ANALYSIS -->
           <div class="dashboard-bottom-grid">
-            <!-- 1. CASE FILES -->
+            <!-- 1. UNIFIED CASE ASSETS (3D MODELS + MEDIA) -->
             <article class="glass-card case-files-card" id="case-files-card">
               <div class="card-header-row">
-                <div class="card-title-icon">
-                  <img src="./assets/icons/png/medical-history-case.png" alt="" class="card-head-3d-img" />
-                  <h2>Case Files</h2>
-                </div>
+                <h2>Mô hình 3D &amp; Tư liệu Ca bệnh</h2>
                 <div style="display:flex;align-items:center;gap:8px;">
-                  <button type="button" class="chip-sm" id="btn-files-quick-import" title="Import Photos / Reports">+ Import</button>
-                  <button type="button" class="view-all-link" id="btn-view-all-media">View All →</button>
+                  <button type="button" class="chip-sm" id="btn-files-quick-import" title="Tải thêm Ảnh / 3D / Báo cáo">+ Tải thêm</button>
+                  <button type="button" class="view-all-link" id="btn-view-all-media">Tất cả →</button>
                 </div>
               </div>
               <div class="files-filter-tabs" id="files-filter-tabs">
-                <button type="button" class="ftab active" data-fcat="all">All</button>
-                <button type="button" class="ftab" data-fcat="images">Images</button>
-                <button type="button" class="ftab" data-fcat="videos">Videos</button>
-                <button type="button" class="ftab" data-fcat="reports">Reports</button>
-                <button type="button" class="ftab" data-fcat="others">Others</button>
+                <button type="button" class="ftab active" data-fcat="3d">Mô hình 3D</button>
+                <button type="button" class="ftab" data-fcat="all">Tất cả 2D</button>
+                <button type="button" class="ftab" data-fcat="images">Ảnh &amp; X-Quang</button>
+                <button type="button" class="ftab" data-fcat="reports">Báo cáo PDF</button>
               </div>
               <div class="case-files-strip" id="case-files-strip"></div>
             </article>
 
-            <!-- 2. VIDEO ANALYSIS (DARK-NAVY 3D STUDIO VIDEO) -->
+            <!-- 2. VIDEO ANALYSIS -->
             <article class="glass-card video-card">
               <div class="card-header-row">
-                <div class="card-title-icon">
-                  <img src="./assets/icons/png/video-analysis.png" alt="" class="card-head-3d-img" />
-                  <h2>Video Analysis</h2>
-                </div>
+                <h2>Phân tích Video Vận động Hàm</h2>
                 <div style="display:flex;align-items:center;gap:6px;">
-                  <span class="video-phase-tag" id="video-phase-tag">01 • Rest &amp; Occlusion</span>
-                  <button type="button" class="chip-sm" id="btn-video-quick-import" title="Import Video (.mp4/.webm/.mov)">+ Video</button>
+                  <span class="video-phase-tag" id="video-phase-tag">01 • Nghỉ &amp; Khớp cắn</span>
+                  <button type="button" class="chip-sm" id="btn-video-quick-import" title="Tải Video (.mp4/.webm/.mov)">+ Video</button>
                 </div>
               </div>
               <div class="video-phase-pills" id="video-phase-pills">
-                <button type="button" class="vp-pill active" data-seek="0">01 Rest</button>
-                <button type="button" class="vp-pill" data-seek="4.5">02 Smile</button>
-                <button type="button" class="vp-pill" data-seek="9.2">03 Open</button>
-                <button type="button" class="vp-pill" data-seek="12.5">04 Excursion</button>
+                <button type="button" class="vp-pill active" data-seek="0">01 Nghỉ</button>
+                <button type="button" class="vp-pill" data-seek="4.5">02 Cười</button>
+                <button type="button" class="vp-pill" data-seek="9.2">03 Há tối đa</button>
+                <button type="button" class="vp-pill" data-seek="12.5">04 Đưa hàm</button>
               </div>
               <div class="video-player-box" id="video-player-box">
                 <video id="studio-video-el" class="custom-video-el" preload="metadata" playsinline></video>
@@ -415,65 +343,30 @@
                   <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><polygon points="8 5 19 12 8 19 8 5"/></svg>
                 </button>
                 <div class="video-controls-bar">
-                  <button type="button" class="vc-btn" id="btn-video-play" title="Play / Pause">▶</button>
+                  <button type="button" class="vc-btn" id="btn-video-play" title="Phát / Tạm dừng">▶</button>
                   <span class="vc-time" id="video-time-label">0:00 / 0:15</span>
                   <input type="range" class="vc-scrub" id="video-scrub" min="0" max="15" step="0.1" value="0" aria-label="Video Timeline" />
-                  <button type="button" class="vc-speed-btn" id="btn-video-speed" title="Toggle Playback Speed">1x</button>
-                  <button type="button" class="vc-btn" id="btn-video-fs" title="Expand Video">⛶</button>
+                  <button type="button" class="vc-speed-btn" id="btn-video-speed" title="Tốc độ phát">1x</button>
+                  <button type="button" class="vc-btn" id="btn-video-fs" title="Phóng to video">⛶</button>
                 </div>
               </div>
-            </article>
-
-            <!-- 3. CASE TIMELINE -->
-            <article class="glass-card timeline-card">
-              <div class="card-header-row">
-                <div class="card-title-icon">
-                  <img src="./assets/icons/png/case-timeline.png" alt="" class="card-head-3d-img" />
-                  <h2>Case Timeline</h2>
-                </div>
-                <button type="button" class="view-all-link" id="btn-reset-encounter">All Visits</button>
-              </div>
-              <div class="timeline-list" id="dashboard-timeline-list"></div>
-            </article>
-
-            <!-- 4. QR MOBILE SHARE CARD -->
-            <article class="glass-card qr-share-card">
-              <div class="qr-card-title">Scan to view<br/>this case on mobile</div>
-              <div class="qr-box-frame" id="dashboard-qr-frame" title="Click to enlarge or copy Cloudflare share URL"></div>
-              <div class="qr-share-meta" id="qr-share-meta">Cloudflare HTTPS • Live</div>
-              <button type="button" class="btn-download-qr" id="btn-download-qr">
-                <img src="./assets/icons/png/export-share-case.png" alt="" class="mini-icon-3d" />
-                Download QR
-              </button>
             </article>
           </div>
         </section>
 
-        <!-- VIEW 1B: COHORT OVERVIEW (MULTI-PATIENT EXECUTIVE SUMMARY) -->
-        <section id="view-overview" class="route-view"></section>
-
-        <!-- VIEW 2: PATIENT STUDIO -->
-        <section id="view-cases" class="route-view"></section>
-
-        <!-- VIEW 2B: DATA STUDIO -->
-        <section id="view-data" class="route-view"></section>
-
-        <!-- VIEW 3: 3D MODELS CENTER -->
+        <!-- VIEW 2: 3D ĐA CHIỀU (3 MODEL) -->
         <section id="view-models" class="route-view"></section>
 
-        <!-- VIEW 3B: CBCT STUDIO (Multislice & CBCT Image Manager) -->
+        <!-- VIEW 3: CBCT & MULTISLICE (INLINE WORKSTATION + IMAGE MANAGER) -->
         <section id="view-cbct" class="route-view"></section>
 
-        <!-- VIEW 4: MEDIA CENTER -->
-        <section id="view-media" class="route-view"></section>
+        <!-- VIEW 4: BỆNH NHÂN & HỒ SƠ (CHI TIẾT + TỔNG HỢP TOÀN VIỆN) -->
+        <section id="view-cases" class="route-view"></section>
 
-        <!-- VIEW 5: ANALYSIS TOOLS (Incl. CBCT DICOM MPR Viewer) -->
-        <section id="view-analysis" class="route-view"></section>
+        <!-- VIEW 5: TƯ LIỆU & KHO TỆP (THƯ VIỆN + BẢNG QUẢN LÝ) -->
+        <section id="view-data" class="route-view"></section>
 
-        <!-- VIEW 6: 3D DENTAL ICON PACK (PNG + ICO DOWNLOADER) -->
-        <section id="view-icons" class="route-view"></section>
-
-        <!-- VIEW 7: ABOUT PROJECT & GOVERNANCE -->
+        <!-- VIEW 6: HỆ THỐNG & TÀI NGUYÊN (QUẢN TRỊ + BỘ ICON THAM KHẢO) -->
         <section id="view-about" class="route-view"></section>
       </main>
     </div>
@@ -1184,11 +1077,15 @@
   <nav class="tablet-bottom-dock" id="tablet-bottom-dock" aria-label="Điều hướng nhanh iPad">
     <button type="button" class="dock-btn active" data-view="dashboard">
       <img src="./assets/icons/png/3d-facial-scan.png" alt="" />
-      <span>Dashboard</span>
+      <span>Quan sát</span>
     </button>
-    <button type="button" class="dock-btn" data-view="overview">
-      <img src="./assets/icons/png/digital-case-summary.png" alt="" />
-      <span>Tổng quan</span>
+    <button type="button" class="dock-btn" data-view="models">
+      <img src="./assets/icons/png/ios-model.png" alt="" />
+      <span>3D Đa chiều</span>
+    </button>
+    <button type="button" class="dock-btn" data-view="cbct">
+      <img src="./assets/icons/png/cbct-3d-scan.png" alt="" />
+      <span>CBCT</span>
     </button>
     <button type="button" class="dock-btn" data-view="cases">
       <img src="./assets/icons/png/patient-info-id.png" alt="" />
@@ -1196,11 +1093,7 @@
     </button>
     <button type="button" class="dock-btn" data-view="data">
       <img src="./assets/icons/png/cloud-sync-and-backup.png" alt="" />
-      <span>Kho Data</span>
-    </button>
-    <button type="button" class="dock-btn" data-view="models">
-      <img src="./assets/icons/png/ios-model.png" alt="" />
-      <span>3D Studio</span>
+      <span>Tư liệu</span>
     </button>
     <button type="button" class="dock-btn" id="btn-dock-menu" aria-label="Mở Menu">
       <span class="dock-menu-glyph">☰</span>
@@ -1221,15 +1114,16 @@
       </div>
       <div class="modal-body upload-form">
         <p style="margin:0;font-size:13px;color:var(--text-muted);line-height:1.45;">
-          Dùng Camera trên iPad quét mã QR bên dưới (chung mạng Wi-Fi hoặc qua Internet) để mở giao diện cảm ứng iPad trực tiếp với đầy đủ 3D Studio, Bệnh nhân, Ảnh/MPR và Chụp tải lên.
+          Dùng Camera trên iPad quét mã QR bên dưới (chung mạng Wi-Fi hoặc qua Internet) để mở giao diện cảm ứng iPad trực tiếp với đầy đủ 3D Studio, Bệnh nhân, CBCT Multislice và Chụp tải lên.
         </p>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
           <button type="button" class="chip-sm active" id="btn-ipad-mode-lan">Wi-Fi nội bộ (LAN)</button>
           <button type="button" class="chip-sm" id="btn-ipad-mode-pub">Internet (Cloudflare / Cloud)</button>
+          <button type="button" class="chip-sm" id="btn-cf-refresh" title="Tạo lại link Cloudflare Quick Tunnel">↻ Đổi link Cloud</button>
         </div>
         <div class="ipad-qr-box" id="ipad-qr-frame"></div>
         <div class="mono ipad-qr-url-box" id="ipad-qr-url">http://localhost:8123/ipad</div>
-        <div class="modal-actions-end" style="justify-content:space-between;flex-wrap:wrap;">
+        <div class="modal-actions-end" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
           <button type="button" class="btn-ghost" id="btn-copy-ipad-url">Sao chép link</button>
           <a href="./ipad" class="btn-primary-glow" id="btn-preview-ipad" style="text-decoration:none;">Mở giao diện iPad ngay →</a>
         </div>

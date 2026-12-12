@@ -23,6 +23,9 @@ import { MMCRViewer3D } from './viewer-3d.js';
 import { renderQRToSVG } from './qr-generator.js';
 
 const cbctStudioState = {
+  subMode: 'workstation', // 'workstation' | 'library'
+  pendingStudyId: null,
+  pendingBookmark: null,
   studies: [],
   captures: [],
   planeFilter: 'all',
@@ -40,7 +43,7 @@ const state = {
   activeModality: 'facial',
   iosArch: 'upper',
   activeAssetId: null,
-  activeFileCategory: 'all',
+  activeFileCategory: '3d',
   activeRoute: 'dashboard',
   theme: 'dark',
   sidebarCollapsed: false,
@@ -65,6 +68,7 @@ const state = {
   iconSearchQuery: '',
   importQueue: [],
   draggingAssetId: null,
+  casesSubMode: 'detail', // 'detail' | 'cohort'
   caseStudioSearch: '',
   caseStudioStatus: 'all',
   caseStudioSelectedId: null,
@@ -77,6 +81,8 @@ const state = {
   overviewSort: 'completeness-asc',
   overviewPage: 1,
   overviewPageSize: 10,
+  dataSubMode: 'gallery', // 'gallery' | 'table'
+  dataGalleryCat: 'all', // 'all' | 'extraoral' | 'intraoral' | 'radiograph' | 'video' | 'report'
   dataStudioScope: 'active', // 'active' | 'all'
   dataStudioPatientFilter: 'all',
   dataStudioType: 'all', // 'all' | '3d' | 'photo' | 'radiograph' | 'video' | 'report' | 'real'
@@ -92,6 +98,7 @@ const state = {
   triStudioAutoRotate: false,
   triStudioSoloPane: null, // null | 'facial' | 'ios' | 'cbct'
   triStudioSelectedIds: { facial: '', ios: '', cbct: '' },
+  aboutSubMode: 'system', // 'system' | 'icons'
   auditLogs: []
 };
 
@@ -103,6 +110,14 @@ let triNativeFsActive = false;
 let triLoadedPatientId = '';
 const triLoadedAssetIds = { facial: '', ios: '', cbct: '' };
 let activeCbctWorkstation = null;
+let inlineCbctWorkstation = null;
+
+function disposeInlineCbctWorkstation() {
+  if (inlineCbctWorkstation) {
+    inlineCbctWorkstation.dispose();
+    inlineCbctWorkstation = null;
+  }
+}
 
 /* ==================== UTILITIES ==================== */
 function showToast(msg) {
@@ -391,7 +406,7 @@ async function hydrateState() {
   try {
     savedRoute = sessionStorage.getItem('mmcr_active_route') || 'dashboard';
   } catch { /* ignore */ }
-  const validRoutes = ['dashboard', 'overview', 'cases', 'data', 'models', 'cbct', 'media', 'analysis', 'icons', 'about'];
+  const validRoutes = ['dashboard', 'cases', 'data', 'models', 'cbct', 'about', 'overview', 'media', 'analysis', 'icons'];
   if (validRoutes.includes(savedRoute) && savedRoute !== 'dashboard') {
     switchRoute(savedRoute);
   }
@@ -427,6 +442,11 @@ function renderAll() {
 }
 
 function renderTopbarTunnel() {
+  const dot = document.getElementById('topbar-share-dot');
+  if (dot) {
+    const online = state.tunnel?.status === 'connected' || state.tunnel?.mode === 'cloud';
+    dot.classList.toggle('connected', Boolean(online));
+  }
   const pill = document.getElementById('cf-pill-btn');
   const txt = document.getElementById('cf-pill-text');
   if (!pill || !txt) return;
@@ -473,7 +493,7 @@ function renderPatientSummaryCard() {
   if (state.activeSubtab === 'overview') {
     body.innerHTML = `
       <div class="findings-title">
-        <span style="color:#38bdf8">✦</span> Key Findings
+        <span style="color:#38bdf8">✦</span> Phát hiện chính
       </div>
       <ul class="findings-list">
         ${(p.keyFindings || []).map((f) => `
@@ -485,10 +505,28 @@ function renderPatientSummaryCard() {
     const ci = p.clinicalInfo || {};
     body.innerHTML = `
       <div class="clinical-kv">
-        <div><strong>Chief Complaint</strong><span>${escapeHtml(ci.chiefComplaint || '-')}</span></div>
-        <div><strong>Skeletal Pattern</strong><span>${escapeHtml(ci.skeletalPattern || '-')}</span></div>
-        <div><strong>Dental Relation</strong><span>${escapeHtml(ci.dentalRelation || '-')}</span></div>
-        <div><strong>Devices Stack</strong><span>${escapeHtml(ci.acquisitionDevices || '-')}</span></div>
+        <div><strong>Lý do khám</strong><span>${escapeHtml(ci.chiefComplaint || '-')}</span></div>
+        <div><strong>Hình thái xương</strong><span>${escapeHtml(ci.skeletalPattern || '-')}</span></div>
+        <div><strong>Tương quan khớp cắn</strong><span>${escapeHtml(ci.dentalRelation || '-')}</span></div>
+        <div><strong>Thiết bị thu nhận</strong><span>${escapeHtml(ci.acquisitionDevices || '-')}</span></div>
+      </div>
+    `;
+  } else if (state.activeSubtab === 'timeline') {
+    body.innerHTML = `
+      <div class="ps-block-head" style="margin-bottom:8px;">
+        <span style="font-size:11.5px;color:var(--text-muted);">Chạm mốc khám để lọc 3D &amp; tư liệu</span>
+        ${state.activeEncounterId ? `<button type="button" class="chip-sm" id="btn-reset-encounter-inline">Tất cả</button>` : ''}
+      </div>
+      <div class="timeline-list">
+        ${(p.encounters || []).map((enc) => {
+          const active = state.activeEncounterId === enc.encounterId;
+          return `
+            <div class="timeline-item ${active ? 'active' : ''}" data-encounter-id="${escapeHtml(enc.encounterId)}">
+              <div class="tl-date">${escapeHtml(enc.date)}</div>
+              <div class="tl-title">${escapeHtml(enc.title)}</div>
+            </div>
+          `;
+        }).join('')}
       </div>
     `;
   } else {
@@ -575,19 +613,41 @@ function renderCaseFilesCard() {
     b.classList.toggle('active', b.dataset.fcat === state.activeFileCategory);
   });
 
+  if (state.activeFileCategory === '3d') {
+    const models3d = getEncounterAssets(p, false).filter((a) => a.type === '3d');
+    const all3d = models3d.length ? models3d : p.assets.filter((a) => a.type === '3d');
+    strip.innerHTML = all3d.map((m) => {
+      const isActive = state.activeAssetId === m.id;
+      const slotKey = m.modality === 'ios' ? 'ios' : m.modality === 'cbct' ? 'cbct' : m.modality === 'exocad' ? 'exocad' : m.modality === 'ceph' ? 'ceph' : 'facial';
+      const fmt = m.originalFormat?.split(' ')[0] || '3D';
+      return `
+        <div class="file-thumb-card is-3d-tile ${isActive ? 'active' : ''}" draggable="true" data-drag-asset-id="${escapeHtml(m.id)}" data-select-3d-asset="${escapeHtml(m.id)}" title="Bấm để mở trên khung 3D • Kéo thả vào sân khấu để Chồng hình">
+          <img src="${getModalityThumbUrl(slotKey)}" alt="${escapeHtml(m.shortLabel || m.title)}" draggable="false" />
+          ${m.modality === 'cbct' ? `<button type="button" class="tile-cbct-badge" data-open-dicom="${escapeHtml(m.id)}" title="Mở CBCT &amp; Multislice">▦ MPR</button>` : ''}
+          <div class="file-thumb-label">${escapeHtml(m.shortLabel || m.title)} (${escapeHtml(fmt)})</div>
+        </div>
+      `;
+    }).join('') + `
+      <div class="more-files-tile" id="tile-more-files">
+        <strong>+${Math.max(0, p.assets.filter((a) => a.type !== '3d').length)}</strong>
+        <span>Kho Tư liệu</span>
+      </div>
+    `;
+    return;
+  }
+
   let files = getEncounterAssets(p, false).filter((a) => a.type !== '3d');
   if (state.activeFileCategory === 'images') files = files.filter((a) => a.type === 'image');
   else if (state.activeFileCategory === 'videos') files = files.filter((a) => a.type === 'video');
   else if (state.activeFileCategory === 'reports') files = files.filter((a) => a.type === 'report');
-  else if (state.activeFileCategory === 'others') files = files.filter((a) => a.subCategory === 'radiograph' || a.subCategory === 'document');
 
   const top4 = files.slice(0, 4);
-  const extraCount = Math.max(files.length - 4, 0) + (p.assets.filter((a) => a.type === '3d').length);
+  const extraCount = Math.max(files.length - 4, 0);
 
   strip.innerHTML = top4.map((item) => {
     const thumb = getAssetCardThumbUrl(item);
     return `
-      <div class="file-thumb-card" draggable="true" data-drag-asset-id="${item.id}" data-open-file="${item.id}" title="Click to view • Drag onto Case Timeline to link visit">
+      <div class="file-thumb-card" draggable="true" data-drag-asset-id="${escapeHtml(item.id)}" data-open-file="${escapeHtml(item.id)}" title="Bấm để xem • Kéo thả vào mốc khám">
         <img src="${thumb}" alt="${escapeHtml(item.title)}" draggable="false" />
         <div class="file-thumb-label">${escapeHtml(item.title)}</div>
       </div>
@@ -595,7 +655,7 @@ function renderCaseFilesCard() {
   }).join('') + `
     <div class="more-files-tile" id="tile-more-files">
       <strong>+${extraCount}</strong>
-      <span>More Files</span>
+      <span>Xem tất cả</span>
     </div>
   `;
 }
@@ -811,7 +871,22 @@ function renderToolDrawer() {
 }
 
 /* ==================== SECONDARY VIEWS ==================== */
-function switchRoute(route) {
+function switchRoute(rawRoute) {
+  let route = rawRoute || 'dashboard';
+  if (route === 'overview') {
+    state.casesSubMode = 'cohort';
+    route = 'cases';
+  } else if (route === 'media') {
+    state.dataSubMode = 'gallery';
+    route = 'data';
+  } else if (route === 'icons') {
+    state.aboutSubMode = 'icons';
+    route = 'about';
+  } else if (route === 'analysis') {
+    cbctStudioState.subMode = 'workstation';
+    route = 'cbct';
+  }
+
   state.activeRoute = route;
   try { sessionStorage.setItem('mmcr_active_route', route); } catch { /* ignore */ }
   document.querySelectorAll('#sidebar-nav .nav-item').forEach((b) => {
@@ -824,6 +899,10 @@ function switchRoute(route) {
     sec.classList.toggle('active', sec.id === `view-${route}`);
   });
   setMobileSidebarOpen(false);
+
+  if (route !== 'cbct') {
+    disposeInlineCbctWorkstation();
+  }
 
   if (route === 'dashboard') {
     state.triStudioFullscreen = false;
@@ -843,20 +922,14 @@ function switchRoute(route) {
 }
 
 function renderActiveSecondaryView() {
-  if (state.activeRoute === 'overview') renderCohortOverviewView();
-  else if (state.activeRoute === 'cases') renderCaseLibraryView();
+  if (state.activeRoute === 'cases') renderCaseLibraryView();
   else if (state.activeRoute === 'data') renderDataStudioView();
   else if (state.activeRoute === 'models') renderModelsCenterView();
   else if (state.activeRoute === 'cbct') renderCbctStudioView();
-  else if (state.activeRoute === 'media') renderMediaCenterView();
-  else if (state.activeRoute === 'analysis') renderAnalysisView();
-  else if (state.activeRoute === 'icons') renderIconPackView();
   else if (state.activeRoute === 'about') renderAboutView();
 }
 
-function renderCohortOverviewView() {
-  const el = document.getElementById('view-overview');
-  if (!el) return;
+function renderCohortOverviewMarkup() {
 
   const patients = state.patients || [];
   const totalPatients = patients.length;
@@ -943,20 +1016,7 @@ function renderCohortOverviewView() {
 
   const pctTotal = (n) => (totalPatients ? Math.round((n / totalPatients) * 100) : 0);
 
-  el.innerHTML = `
-    <div class="section-page-head">
-      <div>
-        <h2>Cohort Overview — Tổng quan Dữ liệu Toàn hệ thống</h2>
-        <p>Giám sát toàn bộ <strong>${totalPatients} bệnh nhân</strong>, phát hiện dữ liệu còn thiếu theo từng phân hệ 3D/2D và chuyển nhanh tới bất kỳ ca nào.</p>
-      </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button type="button" class="btn-ghost" id="btn-back-dashboard">← 3D Dashboard</button>
-        <button type="button" class="btn-ghost" id="btn-export-cohort-csv">⬇ Xuất CSV tổng hợp</button>
-        ${canMutate() ? `<button type="button" class="btn-ghost" id="btn-ov-import">+ Import Data / ZIP</button>` : ''}
-        ${canMutate() ? `<button type="button" class="btn-primary-glow" id="btn-new-patient-cta">+ Tạo bệnh nhân mới</button>` : ''}
-      </div>
-    </div>
-
+  return `
     <div class="overview-kpi-grid">
       <div class="glass-card studio-kpi-card">
         <span class="kpi-label">Tổng số bệnh nhân</span>
@@ -1216,42 +1276,28 @@ function renderCaseLibraryView() {
     ? Math.round((selectedChecklist.filter((c) => c.count > 0).length / selectedChecklist.length) * 100)
     : 0;
 
-  el.innerHTML = `
-    <div class="section-page-head">
-      <div>
-        <h2>Patient Studio — Quản lý Bệnh nhân &amp; Mốc khám</h2>
-        <p>Theo dõi tiến độ thu thập hồ sơ đa phương thức (<code class="mono">Patient → Encounter → Asset</code>), chỉnh sửa thông tin ca và bổ sung đợt tái khám.</p>
+  const headerSwitch = `
+    <div class="cbct-studio-topbar">
+      <div class="segmented-tabs">
+        <button type="button" class="seg-tab ${state.casesSubMode === 'detail' ? 'active' : ''}" data-cases-submode="detail">Hồ sơ &amp; Mốc khám</button>
+        <button type="button" class="seg-tab ${state.casesSubMode === 'cohort' ? 'active' : ''}" data-cases-submode="cohort">Tổng hợp Toàn viện (${totalPatients})</button>
       </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button type="button" class="btn-ghost" id="btn-back-dashboard">← 3D Dashboard</button>
-        <a class="btn-ghost" href="/api/mmcr/case-template-zip" download="MMCR_Case_Template.zip" style="text-decoration:none;">⬇ Thư mục chuẩn (.ZIP)</a>
-        ${canMutate() ? `<button type="button" class="btn-ghost" id="btn-studio-open-import">+ Nhập gói .ZIP</button>` : ''}
-        ${canMutate() ? `<button type="button" class="btn-primary-glow" id="btn-new-patient-cta">+ Tạo bệnh nhân mới</button>` : ''}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <span class="compact-stat-pill">${totalPatients} ca bệnh • ${completeCount} hoàn chỉnh • ${totalEncounters} mốc khám</span>
+        ${state.casesSubMode === 'cohort' ? `<button type="button" class="btn-ghost btn-sm" id="btn-export-cohort-csv">⬇ Xuất CSV</button>` : `<a class="btn-ghost btn-sm" href="/api/mmcr/case-template-zip" download="MMCR_Case_Template.zip" style="text-decoration:none;">⬇ Thư mục mẫu (.ZIP)</a>`}
+        ${canMutate() ? `<button type="button" class="btn-ghost btn-sm" id="btn-studio-open-import">+ Nhập .ZIP</button>` : ''}
+        ${canMutate() ? `<button type="button" class="btn-primary-glow btn-sm" id="btn-new-patient-cta">+ Tạo bệnh nhân</button>` : ''}
       </div>
     </div>
+  `;
 
-    <div class="studio-kpi-grid">
-      <div class="glass-card studio-kpi-card">
-        <span class="kpi-label">Tổng hồ sơ bệnh nhân</span>
-        <strong class="kpi-value">${totalPatients}</strong>
-        <small>${completeCount} ca hoàn chỉnh (${totalPatients - completeCount} đang theo dõi)</small>
-      </div>
-      <div class="glass-card studio-kpi-card">
-        <span class="kpi-label">Tổng đợt khám (Encounters)</span>
-        <strong class="kpi-value" style="color:var(--cyan);">${totalEncounters}</strong>
-        <small>Mốc thời gian dọc từ Baseline → Follow-up</small>
-      </div>
-      <div class="glass-card studio-kpi-card">
-        <span class="kpi-label">Tổng tài nguyên đa phương thức</span>
-        <strong class="kpi-value">${allAssets.length}</strong>
-        <small>${realCount} tệp thực tế (3D, ảnh, video, PDF)</small>
-      </div>
-      <div class="glass-card studio-kpi-card">
-        <span class="kpi-label">Độ đầy đủ ca đang xem</span>
-        <strong class="kpi-value" style="color:#34d399;">${selectedPct}%</strong>
-        <small>${selected ? `${escapeHtml(selected.caseBadge)} (${escapeHtml(selected.patientId)})` : 'Chưa chọn ca'}</small>
-      </div>
-    </div>
+  if (state.casesSubMode === 'cohort') {
+    el.innerHTML = `${headerSwitch}${renderCohortOverviewMarkup()}`;
+    return;
+  }
+
+  el.innerHTML = `
+    ${headerSwitch}
 
     <div class="studio-toolbar">
       <input type="text" class="studio-search-input" id="ps-search" value="${escapeHtml(state.caseStudioSearch)}" placeholder="Tìm theo mã bệnh nhân (VH-2025-...), tên ca, chẩn đoán..." />
@@ -1463,41 +1509,68 @@ function renderDataStudioView() {
   const selCount = state.dataStudioSelectedIds.size;
   const kindLabel = { '3d': '3D Mesh', photo: 'Ảnh lâm sàng', radiograph: 'X-quang', video: 'Video', report: 'PDF' };
 
-  el.innerHTML = `
-    <div class="section-page-head">
-      <div>
-        <h2>Data Studio — Quản lý Kho Dữ liệu Đa phương thức</h2>
-        <p>${state.dataStudioScope === 'all' ? 'Đang xem dữ liệu của tất cả bệnh nhân' : `Đang xem ca ${escapeHtml(activeP?.caseBadge || '')} (${escapeHtml(activeP?.patientId || '')})`} • Sửa tên, chuyển mốc khám, tải xuống hoặc xóa hàng loạt.</p>
+  const topSwitch = `
+    <div class="cbct-studio-topbar">
+      <div class="segmented-tabs">
+        <button type="button" class="seg-tab ${state.dataSubMode === 'gallery' ? 'active' : ''}" data-data-submode="gallery">🖼 Thư viện Ảnh · Video · PDF</button>
+        <button type="button" class="seg-tab ${state.dataSubMode === 'table' ? 'active' : ''}" data-data-submode="table">📋 Bảng Quản lý Tệp (${totalAssets})</button>
       </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button type="button" class="btn-ghost" id="btn-back-dashboard">← 3D Dashboard</button>
-        <a class="btn-ghost" href="/api/mmcr/case-template-zip" download="MMCR_Case_Template.zip" style="text-decoration:none;">⬇ Thư mục chuẩn (.ZIP)</a>
-        ${canMutate() ? `<button type="button" class="btn-primary-glow" id="btn-ds-import">+ Import Data / ZIP</button>` : ''}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <span class="compact-stat-pill">${count3d} Model 3D • ${countMedia} Tư liệu 2D • ${realRows.length} File thực tế</span>
+        <a class="btn-ghost btn-sm" href="/api/mmcr/case-template-zip" download="MMCR_Case_Template.zip" style="text-decoration:none;">⬇ Thư mục mẫu</a>
+        ${canMutate() ? `<button type="button" class="btn-primary-glow btn-sm" id="btn-ds-import">+ Tải dữ liệu</button>` : ''}
       </div>
     </div>
+  `;
 
-    <div class="studio-kpi-grid">
-      <div class="glass-card studio-kpi-card">
-        <span class="kpi-label">Tổng tài nguyên đang hiển thị</span>
-        <strong class="kpi-value">${filteredRows.length} / ${totalAssets}</strong>
-        <small>${state.dataStudioScope === 'all' ? `${state.patients.length} bệnh nhân` : escapeHtml(activeP?.caseBadge || '')}</small>
+  if (state.dataSubMode === 'gallery') {
+    const galleryAssets = (activeP?.assets || []).filter((a) => a.type !== '3d').filter((a) => {
+      if (state.dataGalleryCat === 'all') return true;
+      if (state.dataGalleryCat === 'video') return a.type === 'video';
+      if (state.dataGalleryCat === 'report') return a.type === 'report';
+      if (state.dataGalleryCat === 'radiograph') return a.subCategory === 'radiograph';
+      if (state.dataGalleryCat === 'extraoral') return a.subCategory === 'extraoral';
+      if (state.dataGalleryCat === 'intraoral') return a.subCategory === 'intraoral' || a.subCategory === 'occlusal';
+      return true;
+    });
+    const gTabs = [
+      ['all', 'Tất cả 2D'],
+      ['extraoral', 'Ngoài mặt'],
+      ['intraoral', 'Trong miệng'],
+      ['radiograph', 'X-Quang'],
+      ['video', 'Video'],
+      ['report', 'Báo cáo PDF']
+    ];
+    el.innerHTML = `
+      ${topSwitch}
+      <div class="studio-toolbar" style="margin-bottom:12px;">
+        <span style="font-size:12.5px;color:var(--text-muted);">Ca đang xem: <strong style="color:var(--text-main);">${escapeHtml(activeP?.caseBadge || '')} (${escapeHtml(activeP?.patientId || '')})</strong></span>
+        <div class="files-filter-tabs" style="margin-bottom:0;">
+          ${gTabs.map(([k, lbl]) => `<button type="button" class="ftab ${state.dataGalleryCat === k ? 'active' : ''}" data-data-gcat="${k}">${lbl}</button>`).join('')}
+        </div>
       </div>
-      <div class="glass-card studio-kpi-card">
-        <span class="kpi-label">File thực tế đã tải lên</span>
-        <strong class="kpi-value" style="color:#34d399;">${realRows.length}</strong>
-        <small>${totalBytes > 0 ? `${(totalBytes / (1024 * 1024)).toFixed(2)} MB lưu trữ tùy biến` : 'Chạm + Import để tải Scaniverse / IOS / Ảnh'}</small>
+      <div class="cards-grid-3">
+        ${galleryAssets.length ? galleryAssets.map((item) => {
+          const img = getAssetCardThumbUrl(item);
+          return `
+            <article class="glass-card media-gallery-card">
+              <img src="${img}" alt="${escapeHtml(item.title)}" style="width:100%;height:175px;object-fit:contain;background:#070c1a;padding:8px;border-radius:10px;border:1px solid var(--border-subtle);margin-bottom:8px;cursor:pointer;" data-open-file="${escapeHtml(item.id)}" />
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                <strong style="font-size:13px;">${escapeHtml(item.title)}</strong>
+                <span class="hud-badge">${escapeHtml((item.subCategory || item.type).toUpperCase())}</span>
+              </div>
+              <p style="font-size:11.5px;color:var(--text-muted);margin:4px 0 8px;">${escapeHtml(item.viewTag || '')} • ${escapeHtml(item.encounterId)}</p>
+              <button type="button" class="btn-ghost btn-sm" data-open-file="${escapeHtml(item.id)}">${!item.url && item.renderKind ? 'Xem hướng dẫn &amp; tải' : 'Xem toàn màn hình'}</button>
+            </article>
+          `;
+        }).join('') : `<div class="glass-card" style="padding:24px;text-align:center;color:var(--text-muted);grid-column:1/-1;">Chưa có tư liệu trong nhóm này.</div>`}
       </div>
-      <div class="glass-card studio-kpi-card">
-        <span class="kpi-label">Mô hình 3D (Facial / IOS / CBCT)</span>
-        <strong class="kpi-value" style="color:var(--cyan);">${count3d}</strong>
-        <small>Hỗ trợ STL, PLY, OBJ, GLB &amp; Scaniverse ZIP</small>
-      </div>
-      <div class="glass-card studio-kpi-card">
-        <span class="kpi-label">Ảnh, Phim, Video &amp; Báo cáo</span>
-        <strong class="kpi-value">${countMedia}</strong>
-        <small>Đồng bộ theo mốc khám (Encounter)</small>
-      </div>
-    </div>
+    `;
+    return;
+  }
+
+  el.innerHTML = `
+    ${topSwitch}
 
     <div class="studio-toolbar ds-toolbar-col">
       <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;width:100%;">
@@ -1939,9 +2012,9 @@ function renderModelsCenterView() {
           <section class="tri-pane" data-tri-pane="facial">
             <header class="tri-pane-head">
               <div class="tri-pane-title">
-                <img src="./assets/icons/png/3d-facial-scan.png" alt="" draggable="false" />
+                <span class="tri-step-num">01</span>
                 <div>
-                  <strong>01 • 3D Facial Scan</strong>
+                  <strong>3D Facial Scan</strong>
                   <small>Mô mềm khuôn mặt</small>
                 </div>
               </div>
@@ -1956,7 +2029,6 @@ function renderModelsCenterView() {
               <canvas class="xyz-gizmo-canvas tri-gizmo" id="tri-gizmo-facial" width="58" height="58"></canvas>
               <div class="stage-loading" id="tri-load-facial" hidden><div class="spinner"></div><span>Đang tải Facial 3D...</span></div>
               <div class="tri-empty-state" id="tri-empty-facial" hidden>
-                <img src="./assets/icons/png/3d-facial-scan.png" alt="" />
                 <strong>Chưa có 3D Facial Scan</strong>
                 ${canMutate() ? `<button type="button" class="btn-primary-glow" data-tri-empty-upload="facial">+ Tải Facial 3D / Scaniverse ZIP</button>` : ''}
               </div>
@@ -1966,9 +2038,9 @@ function renderModelsCenterView() {
           <section class="tri-pane" data-tri-pane="ios">
             <header class="tri-pane-head">
               <div class="tri-pane-title">
-                <img src="./assets/icons/png/ios-model.png" alt="" draggable="false" />
+                <span class="tri-step-num">02</span>
                 <div>
-                  <strong>02 • Intraoral Scan (IOS)</strong>
+                  <strong>Intraoral Scan (IOS)</strong>
                   <small>Cung hàm trên / dưới / Exocad</small>
                 </div>
               </div>
@@ -1983,7 +2055,6 @@ function renderModelsCenterView() {
               <canvas class="xyz-gizmo-canvas tri-gizmo" id="tri-gizmo-ios" width="58" height="58"></canvas>
               <div class="stage-loading" id="tri-load-ios" hidden><div class="spinner"></div><span>Đang tải IOS...</span></div>
               <div class="tri-empty-state" id="tri-empty-ios" hidden>
-                <img src="./assets/icons/png/ios-model.png" alt="" />
                 <strong>Ca này chưa có IOS Cung hàm</strong>
                 ${canMutate() ? `<button type="button" class="btn-primary-glow" data-tri-empty-upload="ios">+ Tải IOS (.PLY / .STL)</button>` : ''}
               </div>
@@ -1993,15 +2064,15 @@ function renderModelsCenterView() {
           <section class="tri-pane" data-tri-pane="cbct">
             <header class="tri-pane-head">
               <div class="tri-pane-title">
-                <img src="./assets/icons/png/cbct-3d-scan.png" alt="" draggable="false" />
+                <span class="tri-step-num">03</span>
                 <div>
-                  <strong>03 • CBCT STL (Xương hàm)</strong>
+                  <strong>CBCT STL (Xương hàm)</strong>
                   <small>Cấu trúc xương tách từ CBCT</small>
                 </div>
               </div>
               <div class="tri-pane-actions">
                 <select class="tri-asset-select" data-tri-asset-select="cbct" aria-label="Chọn CBCT STL"></select>
-                <button type="button" class="chip-sm" id="btn-tri-dicom-mpr" title="Xem lát cắt CBCT MPR">MPR</button>
+                <button type="button" class="chip-sm" id="btn-tri-dicom-mpr" title="Mở CBCT &amp; Multislice">MPR</button>
                 <button type="button" class="chip-sm" data-tri-reset="cbct" title="Reset góc nhìn">↻</button>
                 <button type="button" class="chip-sm" data-tri-solo="cbct" title="Phóng to riêng ô này">⛶</button>
               </div>
@@ -2011,7 +2082,6 @@ function renderModelsCenterView() {
               <canvas class="xyz-gizmo-canvas tri-gizmo" id="tri-gizmo-cbct" width="58" height="58"></canvas>
               <div class="stage-loading" id="tri-load-cbct" hidden><div class="spinner"></div><span>Đang tải CBCT STL...</span></div>
               <div class="tri-empty-state" id="tri-empty-cbct" hidden>
-                <img src="./assets/icons/png/cbct-3d-scan.png" alt="" />
                 <strong>Ca này chưa có CBCT STL</strong>
                 ${canMutate() ? `<button type="button" class="btn-primary-glow" data-tri-empty-upload="cbct">+ Tải CBCT STL</button>` : ''}
               </div>
@@ -2019,17 +2089,6 @@ function renderModelsCenterView() {
           </section>
         </div>
       </div>
-
-      <div class="section-page-head" style="margin-top:6px;">
-        <div>
-          <h2>Kho Metadata Chi tiết 3D</h2>
-          <p id="tri-models-subhead"></p>
-        </div>
-        <div style="display:flex;gap:8px;">
-          <button type="button" class="btn-ghost" id="btn-back-dashboard">← Back to Dashboard</button>
-        </div>
-      </div>
-      <div class="cards-grid-3" id="tri-models-meta-grid"></div>
     `;
     initTriViewers();
   }
@@ -2039,201 +2098,89 @@ function renderModelsCenterView() {
   syncViewerPauseWithRoute();
 }
 
-function renderMediaCenterView() {
-  const el = document.getElementById('view-media');
-  const p = getActivePatient();
-  const media = (p?.assets || []).filter((a) => a.type !== '3d');
-  el.innerHTML = `
-    <div class="section-page-head">
-      <div>
-        <h2>Media Center — ${escapeHtml(p.caseBadge)} (${escapeHtml(p.patientId)})</h2>
-        <p>Categorized extraoral, intraoral, occlusal, radiographic images, dynamic motion videos &amp; reports linked by encounter.</p>
-      </div>
-      <button type="button" class="btn-ghost" id="btn-back-dashboard">← Back to Dashboard</button>
-    </div>
-    <div class="cards-grid-3">
-      ${media.map((item) => {
-        const img = getAssetCardThumbUrl(item);
-        return `
-          <article class="glass-card media-gallery-card">
-            <img src="${img}" alt="${escapeHtml(item.title)}" style="width:100%;height:185px;object-fit:contain;background:#070c1a;padding:8px;border-radius:10px;border:1px solid var(--border-subtle);margin-bottom:10px;cursor:pointer;" data-open-file="${item.id}" />
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-              <strong>${escapeHtml(item.title)}</strong>
-              <span class="hud-badge">${escapeHtml((item.subCategory || item.type).toUpperCase())}</span>
-            </div>
-            <p style="font-size:12px;color:var(--text-muted);margin:4px 0 8px;">${escapeHtml(item.viewTag || '')} • ${escapeHtml(item.encounterId)}</p>
-            <button type="button" class="btn-ghost" data-open-file="${item.id}">${!item.url && item.renderKind ? 'Xem hướng dẫn & tải file' : 'Xem toàn màn hình'}</button>
-          </article>
-        `;
-      }).join('')}
-    </div>
-  `;
-}
-
-function renderAnalysisView() {
-  const el = document.getElementById('view-analysis');
-  const p = getActivePatient();
-  el.innerHTML = `
-    <div class="section-page-head">
-      <div>
-        <h2>Phân tích Lâm sàng &amp; Đọc phim CBCT — ${escapeHtml(p.caseBadge)}</h2>
-        <p>Đọc trực tiếp khối CBCT 3D thực tế qua 4 mặt phẳng Axial • Coronal • Sagittal • OPG, song song với mô hình bề mặt 3D.</p>
-      </div>
-      <div style="display:flex;gap:8px;">
-        <button type="button" class="btn-primary-glow" id="btn-launch-dicom-mpr">Mở trình đọc CBCT MPR</button>
-        <button type="button" class="btn-ghost" id="btn-back-dashboard">← Về màn hình 3D</button>
-      </div>
-    </div>
-    <div class="cards-grid-3">
-      <article class="glass-card about-panel">
-        <img src="${getIconPngUrl('dicom-slices-viewer')}" alt="DICOM Slice Tool" class="analysis-icon-hero" />
-        <h3 style="margin-top:0;">1. Volumetric CBCT MPR Workstation</h3>
-        <p style="font-size:12.5px;color:var(--text-muted);">Đọc phim CBCT thực tế (618 lát cắt gốc, đẳng hướng 0.68mm) qua 4 mặt phẳng đồng bộ: Axial, Coronal, Sagittal &amp; Toàn cảnh cong OPG, kèm đo mm/góc/ống thần kinh IAN và nạp DICOM (.dcm/.zip).</p>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button type="button" class="btn-primary-glow" id="btn-launch-dicom-mpr-card">Mở CBCT MPR Workstation</button>
-          <button type="button" class="btn-ghost" data-launch-tool="slice">3D Mesh Slice</button>
-        </div>
-      </article>
-      <article class="glass-card about-panel">
-        <img src="${getIconPngUrl('treatment-planning-3d')}" alt="3D Superimpose" class="analysis-icon-hero" />
-        <h3 style="margin-top:0;">2. Multimodal Overlay (Superimpose)</h3>
-        <p style="font-size:12.5px;color:var(--text-muted);">Combines 3D Facial Scan + IOS + CBCT with opacity sliders. Marked explicitly as un-registered preview.</p>
-        <button type="button" class="btn-primary-glow" data-launch-tool="superimpose">Activate Superimpose</button>
-      </article>
-      <article class="glass-card about-panel">
-        <img src="${getIconPngUrl('treatment-outcome-simulation')}" alt="Longitudinal Comparison" class="analysis-icon-hero" />
-        <h3 style="margin-top:0;">3. Longitudinal Encounter Comparison</h3>
-        <p style="font-size:12.5px;color:var(--text-muted);">Compare Baseline vs Planning vs Follow-up records side-by-side without losing patient context.</p>
-        <button type="button" class="btn-ghost" id="btn-compare-encounters">Inspect Longitudinal Encounters</button>
-      </article>
-    </div>
-
-    <div class="section-page-head" style="margin-top:22px;">
-      <div>
-        <h2 style="font-size:17px;">Specialty Digital Twin Modules (Exploratory Roadmap)</h2>
-        <p>Modular Odonto-Stomatology extensions aligned with the Dental 3D Icon Pack.</p>
-      </div>
-    </div>
-    <div class="cards-grid-3">
-      <article class="glass-card about-panel">
-        <img src="${getIconPngUrl('orthodontic-bracket-braces')}" alt="Orthodontics" class="analysis-icon-hero" />
-        <h3 style="margin-top:0;">Orthodontic Bracket &amp; Setup</h3>
-        <p style="font-size:12px;color:var(--text-muted);">Links Class III/II arch coordination, cephalometric angles, and sequential occlusal setup.</p>
-      </article>
-      <article class="glass-card about-panel">
-        <img src="${getIconPngUrl('dental-implant-3d')}" alt="3D Implant" class="analysis-icon-hero" />
-        <h3 style="margin-top:0;">Dental Implant 3D Planning</h3>
-        <p style="font-size:12px;color:var(--text-muted);">Combines CBCT bone envelope with Exocad prosthetic crown visualization.</p>
-      </article>
-      <article class="glass-card about-panel">
-        <img src="${getIconPngUrl('jaw-joint-tmj-analysis')}" alt="TMJ Analysis" class="analysis-icon-hero" />
-        <h3 style="margin-top:0;">Jaw Joint (TMJ) &amp; Excursion</h3>
-        <p style="font-size:12px;color:var(--text-muted);">Correlates condylar CBCT anatomy with dynamic mandibular excursion video.</p>
-      </article>
-      <article class="glass-card about-panel">
-        <img src="${getIconPngUrl('diagnostic-ai-analyze')}" alt="AI Research" class="analysis-icon-hero" />
-        <h3 style="margin-top:0;">Research AI Decision Support</h3>
-        <p style="font-size:12px;color:var(--text-muted);">Future exploratory research module — strictly non-diagnostic &amp; human-in-the-loop.</p>
-      </article>
-    </div>
-  `;
-}
-
-async function renderIconPackView() {
-  const el = document.getElementById('view-icons');
-  if (!state.iconPackManifest) {
-    try {
-      const r = await fetch('./assets/icons/manifest.json');
-      if (r.ok) state.iconPackManifest = await r.json();
-    } catch { /* ignore */ }
-  }
-  const manifest = state.iconPackManifest || { total: 104, categories: [], icons: [] };
-  const q = state.iconSearchQuery.trim().toLowerCase();
-  const filtered = (manifest.icons || []).filter((ic) => {
-    const matchCat = state.iconFilterCategory === 'all' || ic.category === state.iconFilterCategory;
-    const matchQ = !q || `${ic.label} ${ic.slug} ${ic.category} ${ic.categoryLabel || ''}`.toLowerCase().includes(q);
-    return matchCat && matchQ;
-  });
-
-  el.innerHTML = `
-    <div class="section-page-head">
-      <div>
-        <h2>Dental 3D HD Icon Pack (${manifest.total || 104} Icons — 512×512 PNG &amp; .ICO)</h2>
-        <p>Saved in <code class="mono">dental-icons/</code>, <code class="mono">assets/icons/</code> &amp; Antigravity Skill <code class="mono">dental-3d-icons</code>.</p>
-      </div>
-      <button type="button" class="btn-ghost" id="btn-back-dashboard">← Back to Dashboard</button>
-    </div>
-    <div class="icon-pack-toolbar">
-      <div class="files-filter-tabs" id="icon-pack-cats" style="margin-bottom:0;">
-        <button type="button" class="ftab ${state.iconFilterCategory === 'all' ? 'active' : ''}" data-icat="all">All (${manifest.total || 104})</button>
-        ${(manifest.categories || []).map((c) => {
-          const cid = typeof c === 'object' ? c.id : c;
-          const clabel = typeof c === 'object' ? c.label : c;
-          return `<button type="button" class="ftab ${state.iconFilterCategory === cid ? 'active' : ''}" data-icat="${escapeHtml(cid)}">${escapeHtml(clabel)}</button>`;
-        }).join('')}
-      </div>
-      <input type="text" id="icon-pack-search" value="${escapeHtml(state.iconSearchQuery)}" placeholder="Filter 104 icons..." style="background:#070d1d;border:1px solid var(--border-subtle);color:#f1f5f9;padding:7px 12px;border-radius:9px;font-size:12.5px;min-width:210px;" />
-    </div>
-    <div class="icon-pack-grid">
-      ${filtered.map((ic) => `
-        <article class="glass-card icon-pack-card">
-          <img src="${getIconPngUrl(ic.slug)}" alt="${escapeHtml(ic.label)}" class="icon-pack-thumb" />
-          <div class="icon-pack-title">${escapeHtml(ic.label)}</div>
-          <div class="icon-pack-slug">${escapeHtml(ic.slug)}</div>
-          <div class="icon-dl-row">
-            <a class="icon-dl-btn" href="${getIconPngUrl(ic.slug)}" download="${escapeHtml(ic.slug)}.png">⬇ PNG</a>
-            <a class="icon-dl-btn" href="${getIconIcoUrl(ic.slug)}" download="${escapeHtml(ic.slug)}.ico">⬇ ICO</a>
-          </div>
-        </article>
-      `).join('')}
-    </div>
-  `;
-}
-
 async function renderAboutView() {
   const el = document.getElementById('view-about');
+  if (!el) return;
+
+  const topSwitch = `
+    <div class="cbct-studio-topbar">
+      <div class="segmented-tabs">
+        <button type="button" class="seg-tab ${state.aboutSubMode === 'system' ? 'active' : ''}" data-about-submode="system">Hệ thống &amp; Nhật ký Audit</button>
+        <button type="button" class="seg-tab ${state.aboutSubMode === 'icons' ? 'active' : ''}" data-about-submode="icons">Bộ Icon 3D Tham khảo (104)</button>
+      </div>
+      <button type="button" class="btn-ghost btn-sm" id="btn-back-dashboard">← Về Quan sát 3D</button>
+    </div>
+  `;
+
+  if (state.aboutSubMode === 'icons') {
+    if (!state.iconPackManifest) {
+      try {
+        const r = await fetch('./assets/icons/manifest.json');
+        if (r.ok) state.iconPackManifest = await r.json();
+      } catch { /* ignore */ }
+    }
+    const manifest = state.iconPackManifest || { total: 104, categories: [], icons: [] };
+    const q = state.iconSearchQuery.trim().toLowerCase();
+    const filtered = (manifest.icons || []).filter((ic) => {
+      const matchCat = state.iconFilterCategory === 'all' || ic.category === state.iconFilterCategory;
+      const matchQ = !q || `${ic.label} ${ic.slug} ${ic.category} ${ic.categoryLabel || ''}`.toLowerCase().includes(q);
+      return matchCat && matchQ;
+    });
+    el.innerHTML = `
+      ${topSwitch}
+      <div class="icon-pack-toolbar">
+        <div class="files-filter-tabs" id="icon-pack-cats" style="margin-bottom:0;">
+          <button type="button" class="ftab ${state.iconFilterCategory === 'all' ? 'active' : ''}" data-icat="all">All (${manifest.total || 104})</button>
+          ${(manifest.categories || []).map((c) => {
+            const cid = typeof c === 'object' ? c.id : c;
+            const clabel = typeof c === 'object' ? c.label : c;
+            return `<button type="button" class="ftab ${state.iconFilterCategory === cid ? 'active' : ''}" data-icat="${escapeHtml(cid)}">${escapeHtml(clabel)}</button>`;
+          }).join('')}
+        </div>
+        <input type="text" id="icon-pack-search" value="${escapeHtml(state.iconSearchQuery)}" placeholder="Tìm trong 104 icon (PNG / ICO)..." style="background:#070d1d;border:1px solid var(--border-subtle);color:#f1f5f9;padding:7px 12px;border-radius:9px;font-size:12.5px;min-width:210px;" />
+      </div>
+      <div class="icon-pack-grid">
+        ${filtered.map((ic) => `
+          <article class="glass-card icon-pack-card">
+            <img src="${getIconPngUrl(ic.slug)}" alt="${escapeHtml(ic.label)}" class="icon-pack-thumb" />
+            <div class="icon-pack-title">${escapeHtml(ic.label)}</div>
+            <div class="icon-pack-slug">${escapeHtml(ic.slug)}</div>
+            <div class="icon-dl-row">
+              <a class="icon-dl-btn" href="${getIconPngUrl(ic.slug)}" download="${escapeHtml(ic.slug)}.png">⬇ PNG</a>
+              <a class="icon-dl-btn" href="${getIconIcoUrl(ic.slug)}" download="${escapeHtml(ic.slug)}.ico">⬇ ICO</a>
+            </div>
+          </article>
+        `).join('')}
+      </div>
+    `;
+    return;
+  }
+
   try {
     const r = await apiFetch('/api/mmcr/audit');
     if (r.ok) state.auditLogs = (await r.json()).logs || [];
   } catch { /* ignore */ }
 
   el.innerHTML = `
-    <div class="section-page-head">
-      <div>
-        <h2>About Project — MMCR Governance &amp; Digital Patient Twin Vision</h2>
-        <p>Multimodal Digital Patient Record (Hồ sơ bệnh nhân số đa phương thức) • Non-diagnostic educational &amp; research prototype.</p>
-      </div>
-      <button type="button" class="btn-ghost" id="btn-back-dashboard">← Back to Dashboard</button>
-    </div>
-    <div class="cards-grid-3">
+    ${topSwitch}
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;">
       <article class="glass-card about-panel">
-        <h3 style="margin-top:0;color:var(--cyan);">Clinical Positioning &amp; Legal Compliance</h3>
-        <p style="font-size:12.5px;line-height:1.5;color:#cbd5e1;">
-          Designed for Odonto-Stomatology training, multidisciplinary consultation, and research.
-          Aligned with <strong>Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15</strong> and <strong>Thông tư 13/2025/TT-BYT</strong> principles:
-          explicit de-identification, audit logging, role-based visibility, and tokenized QR sharing.
+        <h3 style="margin-top:0;color:var(--cyan);">Tuân thủ Ẩn danh &amp; Pháp lý Y tế</h3>
+        <p style="font-size:13px;line-height:1.55;color:#cbd5e1;">
+          Hệ thống MMCR được thiết kế phục vụ đào tạo Răng Hàm Mặt, hội chẩn đa phương thức và nghiên cứu lâm sàng.
+          Áp dụng nguyên tắc ẩn danh dữ liệu, phân quyền vai trò (Admin / Bác sĩ / Viewer), chia sẻ QR có token tạm thời và ghi nhận Audit Log theo <strong>Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15</strong> và <strong>Thông tư 13/2025/TT-BYT</strong>.
         </p>
-        <div class="disclaimer-mini">Does NOT replace HIS/EMR/PACS and is NOT validated for primary clinical diagnosis or sub-millimeter surgical measurements.</div>
+        <div class="disclaimer-mini">Tài liệu trực quan hóa hỗ trợ hội chẩn — không thay thế HIS/EMR/PACS chính thức.</div>
       </article>
       <article class="glass-card about-panel">
-        <h3 style="margin-top:0;color:var(--cyan);">4-Minute Jury Demo Script</h3>
-        <ol style="font-size:12.5px;line-height:1.55;color:#cbd5e1;padding-left:18px;margin:0;">
-          <li>Show unified cockpit (<strong>VH-2025-001</strong>) with rotating 3D Facial Scan + XYZ gizmo.</li>
-          <li>Switch 3D modalities: <em>Intraoral Scan → CBCT (STL + DICOM MPR) → Exocad View</em>.</li>
-          <li>Demonstrate <em>Case Files</em> gallery &amp; <em>Video Analysis</em> (dynamic occlusion).</li>
-          <li>Click <em>Case Timeline</em> encounters to trace treatment phases longitudinally.</li>
-          <li>Scan live <strong>Cloudflare QR Code</strong> on mobile phone over 4G/5G Internet.</li>
-        </ol>
-      </article>
-      <article class="glass-card about-panel">
-        <h3 style="margin-top:0;color:var(--cyan);">Recent Governance Audit Log</h3>
-        <div style="max-height:190px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;font-size:11.5px;">
-          ${state.auditLogs.slice(0, 8).map((a) => `
-            <div style="padding:6px 8px;border-radius:7px;background:rgba(8,14,30,0.75);border:1px solid var(--border-subtle);">
+        <h3 style="margin-top:0;color:var(--cyan);">Nhật ký Hoạt động Hệ thống (Audit Log)</h3>
+        <div style="max-height:260px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;font-size:12px;">
+          ${state.auditLogs.length ? state.auditLogs.slice(0, 12).map((a) => `
+            <div style="padding:7px 9px;border-radius:8px;background:rgba(8,14,30,0.75);border:1px solid var(--border-subtle);">
               <strong style="color:#7dd3fc;">${escapeHtml(a.action)}</strong> • ${escapeHtml(a.targetId)}
-              <div style="color:var(--text-muted);font-size:10.5px;">${escapeHtml(a.actor)} (${escapeHtml(a.role)}) — ${escapeHtml(a.detail)}</div>
+              <div style="color:var(--text-muted);font-size:11px;">${escapeHtml(a.actor)} (${escapeHtml(a.role)}) — ${escapeHtml(a.detail)}</div>
             </div>
-          `).join('')}
+          `).join('') : '<span style="color:var(--text-muted);">Chưa có nhật ký mới.</span>'}
         </div>
       </article>
     </div>
@@ -2328,37 +2275,21 @@ function closeModalById(closeId) {
 }
 
 function openDicomMprModal(assetId, launchOpts = {}) {
-  const p = getActivePatient();
-  const asset = p?.assets.find((a) => a.id === assetId) || p?.assets.find((a) => a.modality === 'cbct');
-  const modal = document.getElementById('dicom-modal');
-  const body = document.getElementById('dicom-modal-body');
-  if (!modal || !body) return;
+  closeModalById('cbct-cap-modal');
+  closeModalById('media-modal');
+  cbctStudioState.subMode = 'workstation';
+  cbctStudioState.pendingStudyId = launchOpts.studyId || BUILTIN_CBCT_STUDY_ID;
+  cbctStudioState.pendingBookmark = launchOpts.bookmark || null;
 
-  activeCbctWorkstation?.dispose();
-  activeCbctWorkstation = null;
-
-  const studyTitle = launchOpts.studyTitle || asset?.dicomStudyUid || 'NNT-CBCT-618-SLICE';
-  document.getElementById('dicom-modal-title').textContent = `CBCT MPR & Multislice — ${p?.caseBadge || 'MMCR'} (${studyTitle})`;
-  body.innerHTML = '<div id="cbct-ws-host" style="height:100%;width:100%;"></div>';
-  modal.hidden = false;
-
-  const host = document.getElementById('cbct-ws-host');
-  activeCbctWorkstation = mountCBCTWorkstation(host, {
-    compact: false,
-    caseLabel: `${p?.caseBadge || ''} • ${p?.patientId || ''}`,
-    patientId: p?.patientId || 'VH-2025-001',
-    encounterId: p?.encounters?.[0]?.encounterId || '',
-    initialStudyId: launchOpts.studyId || BUILTIN_CBCT_STUDY_ID,
-    initialBookmark: launchOpts.bookmark || null,
-    apiFetch,
-    canMutateServer: canMutate(),
-    onCapture: () => {
-      if (state.activeRoute === 'cbct') renderCbctStudioView();
-    },
-    onVolumeImported: () => {
-      if (state.activeRoute === 'cbct') renderCbctStudioView();
+  if (state.activeRoute === 'cbct') {
+    if (inlineCbctWorkstation && !launchOpts.studyId && !launchOpts.bookmark) {
+      inlineCbctWorkstation.scheduleRender();
+      return;
     }
-  });
+    renderCbctStudioView();
+  } else {
+    switchRoute('cbct');
+  }
 }
 
 async function openCbctCaptureModal(capId) {
@@ -2420,6 +2351,83 @@ async function renderCbctStudioView() {
   cbctStudioState.studies = studies;
   cbctStudioState.captures = captures;
 
+  const topHeader = `
+    <div class="cbct-studio-topbar">
+      <div class="segmented-tabs">
+        <button type="button" class="seg-tab ${cbctStudioState.subMode === 'workstation' ? 'active' : ''}" data-cbct-submode="workstation">▦ Trạm Đọc phim &amp; Multislice</button>
+        <button type="button" class="seg-tab ${cbctStudioState.subMode === 'library' ? 'active' : ''}" data-cbct-submode="library">🗂 Quản lý Ảnh &amp; Ca phim (<span id="cbct-lib-tab-count">${captures.length}</span>)</button>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+        ${cbctStudioState.subMode === 'workstation' ? `
+          <span class="compact-stat-pill">${escapeHtml(p?.caseBadge || '')} • ${escapeHtml(p?.patientId || '')}</span>
+          <button type="button" class="btn-ghost btn-sm" id="btn-cbct-inline-fs">⛶ Toàn màn hình</button>
+        ` : `
+          <button type="button" class="btn-ghost btn-sm" id="cbct-studio-upload-dicom">📂 Nạp DICOM / ZIP</button>
+          <button type="button" class="btn-ghost btn-sm" id="cbct-studio-upload-img">🖼 Tải ảnh ngoài</button>
+          <button type="button" class="btn-ghost btn-sm" id="cbct-studio-print-report">🖨 In báo cáo A4</button>
+          <input type="file" id="cbct-studio-dicom-inp" accept=".dcm,.zip" multiple hidden />
+          <input type="file" id="cbct-studio-img-inp" accept="image/*" multiple hidden />
+        `}
+      </div>
+    </div>
+  `;
+
+  if (cbctStudioState.subMode === 'workstation') {
+    disposeInlineCbctWorkstation();
+    el.innerHTML = `
+      ${topHeader}
+      <div class="cbct-inline-shell" id="cbct-inline-shell">
+        <div id="cbct-inline-ws-host" class="cbct-inline-ws-host"></div>
+      </div>
+    `;
+
+    const host = document.getElementById('cbct-inline-ws-host');
+    const studyId = cbctStudioState.pendingStudyId || BUILTIN_CBCT_STUDY_ID;
+    const bookmark = cbctStudioState.pendingBookmark || null;
+    cbctStudioState.pendingBookmark = null;
+
+    inlineCbctWorkstation = mountCBCTWorkstation(host, {
+      compact: false,
+      caseLabel: `${p?.caseBadge || ''} • ${p?.patientId || ''}`,
+      patientId: p?.patientId || 'VH-2025-001',
+      encounterId: p?.encounters?.[0]?.encounterId || '',
+      initialStudyId: studyId,
+      initialBookmark: bookmark,
+      apiFetch,
+      canMutateServer: canMutate(),
+      onCapture: async () => {
+        const nextCaps = await listCbctCaptures(null);
+        cbctStudioState.captures = nextCaps;
+        const cntEl = document.getElementById('cbct-lib-tab-count');
+        if (cntEl) cntEl.textContent = String(nextCaps.length);
+      },
+      onVolumeImported: async () => {
+        cbctStudioState.studies = await listCbctStudies(null);
+      }
+    });
+
+    el.querySelectorAll('[data-cbct-submode]').forEach((b) => {
+      b.addEventListener('click', () => {
+        cbctStudioState.subMode = b.dataset.cbctSubmode;
+        renderCbctStudioView();
+      });
+    });
+
+    document.getElementById('btn-cbct-inline-fs')?.addEventListener('click', () => {
+      const shell = document.getElementById('cbct-inline-shell');
+      if (!shell) return;
+      if (document.fullscreenElement === shell) {
+        document.exitFullscreen?.().catch(() => {});
+      } else {
+        shell.requestFullscreen?.().catch(() => {});
+      }
+      setTimeout(() => inlineCbctWorkstation?.scheduleRender(), 80);
+    });
+    return;
+  }
+
+  disposeInlineCbctWorkstation();
+
   const planeTabs = ['all', 'Multislice', 'Panoramic', 'Axial', 'Coronal', 'Sagittal', '4-Khung', 'Upload'];
   const q = cbctStudioState.query.trim().toLowerCase();
   const filteredCaptures = captures.filter((c) => {
@@ -2433,29 +2441,11 @@ async function renderCbctStudioView() {
   });
 
   el.innerHTML = `
-    <div class="panel" style="margin-bottom:16px;">
-      <div class="cbct-studio-section-hdr" style="margin-bottom:0;">
-        <div>
-          <span class="modal-eyebrow">CBCT STUDIO • MULTISLICE &amp; QUẢN LÝ HÌNH ẢNH CTCB</span>
-          <h2 style="margin:2px 0 4px;">Quản lý Ca phim 3D &amp; Thư viện Hình ảnh CBCT</h2>
-          <div style="font-size:12.5px;color:var(--text-muted);">
-            Lưu trữ các lát cắt Multislice, Panoramic OPG, Axial, Coronal, Sagittal kèm tọa độ bookmark để mở lại đúng vị trí răng/ống thần kinh trên Trạm NNT.
-          </div>
-        </div>
-        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-          <button type="button" class="btn-primary-glow" id="cbct-studio-open-mpr">▦ Mở Trạm NNT Multislice</button>
-          <button type="button" class="btn-ghost" id="cbct-studio-upload-dicom">📂 Nạp DICOM / ZIP</button>
-          <button type="button" class="btn-ghost" id="cbct-studio-upload-img">🖼 Tải ảnh CBCT ngoài</button>
-          <button type="button" class="btn-ghost" id="cbct-studio-print-report">🖨 In báo cáo CBCT</button>
-          <input type="file" id="cbct-studio-dicom-inp" accept=".dcm,.zip" multiple hidden />
-          <input type="file" id="cbct-studio-img-inp" accept="image/*" multiple hidden />
-        </div>
-      </div>
-    </div>
+    ${topHeader}
 
     <div class="cbct-studio-section-hdr">
-      <h3 style="margin:0;font-size:15px;">Kho Ca phim 3D CBCT (${studies.length})</h3>
-      <span style="font-size:12px;color:var(--text-muted);">Các khối DICOM tự nạp được lưu bền vững ngay trong trình duyệt (IndexedDB).</span>
+      <h3 style="margin:0;font-size:14.5px;">Kho Ca phim 3D CBCT (${studies.length})</h3>
+      <span style="font-size:12px;color:var(--text-muted);">Các khối DICOM tự nạp được lưu bền vững ngay trong trình duyệt.</span>
     </div>
     <div class="cbct-studies-grid">
       ${studies.map((s) => `
@@ -2477,7 +2467,7 @@ async function renderCbctStudioView() {
     </div>
 
     <div class="cbct-studio-section-hdr">
-      <h3 style="margin:0;font-size:15px;">Thư viện Hình ảnh Cắt lớp CBCT (${filteredCaptures.length}/${captures.length})</h3>
+      <h3 style="margin:0;font-size:14.5px;">Thư viện Hình ảnh Cắt lớp CBCT (${filteredCaptures.length}/${captures.length})</h3>
       <div style="display:flex;gap:8px;align-items:center;">
         <button type="button" class="btn-ghost btn-sm" id="cbct-studio-compare-btn" ${cbctStudioState.compareIds.length < 2 ? 'disabled' : ''}>
           ⇄ Đối chiếu 2 ảnh (${cbctStudioState.compareIds.length}/2)
@@ -2533,12 +2523,18 @@ async function renderCbctStudioView() {
       </div>
     ` : `
       <div class="panel" style="text-align:center;padding:28px;color:var(--text-muted);">
-        Chưa có ảnh phù hợp bộ lọc. Mở Trạm NNT Multislice rồi bấm nút 📷 ở bất kỳ khung nào để lưu ảnh ngay vào đây.
+        Chưa có ảnh phù hợp bộ lọc. Chuyển sang tab <b>Trạm Đọc phim &amp; Multislice</b> rồi bấm nút 📷 ở bất kỳ khung nào để lưu ảnh ngay vào đây.
       </div>
     `}
   `;
 
-  document.getElementById('cbct-studio-open-mpr')?.addEventListener('click', () => openDicomMprModal(null));
+  el.querySelectorAll('[data-cbct-submode]').forEach((b) => {
+    b.addEventListener('click', () => {
+      cbctStudioState.subMode = b.dataset.cbctSubmode;
+      renderCbctStudioView();
+    });
+  });
+
   document.getElementById('cbct-studio-upload-dicom')?.addEventListener('click', () => {
     document.getElementById('cbct-studio-dicom-inp')?.click();
   });
@@ -3415,14 +3411,36 @@ function bindUIEvents() {
     else if (fsElem && exitFs) exitFs.call(document);
   });
 
+  // Dashboard direct Observation Bar (Camera presets + Surface Shading)
+  document.querySelector('.stage-obs-bar')?.addEventListener('click', (e) => {
+    const presetBtn = e.target.closest('[data-stage-preset]');
+    if (presetBtn && viewer) {
+      viewer.setAutoRotate(false);
+      viewer.setViewPreset(presetBtn.dataset.stagePreset);
+      document.getElementById('tool-rotate')?.classList.remove('active');
+      document.querySelectorAll('.stage-obs-bar [data-stage-preset]').forEach((b) => {
+        b.classList.toggle('active', b === presetBtn);
+      });
+      return;
+    }
+    const shadeBtn = e.target.closest('[data-stage-shade]');
+    if (shadeBtn && viewer) {
+      state.shadingMode = shadeBtn.dataset.stageShade;
+      viewer.setShadingMode(state.shadingMode);
+      document.querySelectorAll('.stage-obs-bar [data-stage-shade]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.stageShade === state.shadingMode);
+      });
+      if (state.activeToolDrawer === 'segmentation') renderToolDrawer();
+    }
+  });
+
   // 3D Tools buttons
   document.querySelector('.tools-3d-row')?.addEventListener('click', (e) => {
     const btn = e.target.closest('.tool-tile-btn[data-tool]');
     if (!btn) return;
     const t = btn.dataset.tool;
     if (t === 'compare') {
-      switchRoute('media');
-      showToast('Showing longitudinal media & comparison records');
+      switchRoute('data');
       return;
     }
     state.activeToolDrawer = state.activeToolDrawer === t ? null : t;
@@ -3441,6 +3459,9 @@ function bindUIEvents() {
     } else if (e.target.dataset.shade) {
       state.shadingMode = e.target.dataset.shade;
       viewer.setShadingMode(state.shadingMode);
+      document.querySelectorAll('.stage-obs-bar [data-stage-shade]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.stageShade === state.shadingMode);
+      });
       renderToolDrawer();
     } else if (e.target.id === 'btn-clear-measure') {
       viewer.clearMeasure();
@@ -3499,9 +3520,12 @@ function bindUIEvents() {
   });
 
   document.getElementById('btn-view-all-models')?.addEventListener('click', () => switchRoute('models'));
-  document.getElementById('btn-view-all-media')?.addEventListener('click', () => switchRoute('media'));
+  document.getElementById('btn-view-all-media')?.addEventListener('click', () => {
+    state.dataSubMode = 'gallery';
+    switchRoute('data');
+  });
 
-  // Case Files tabs & Lightbox
+  // Case Files tabs & Lightbox / 3D quick tiles
   document.getElementById('files-filter-tabs')?.addEventListener('click', (e) => {
     const btn = e.target.closest('.ftab[data-fcat]');
     if (!btn) return;
@@ -3509,7 +3533,23 @@ function bindUIEvents() {
     renderCaseFilesCard();
   });
   document.getElementById('case-files-strip')?.addEventListener('click', (e) => {
-    if (e.target.closest('#tile-more-files')) { switchRoute('media'); return; }
+    const dicomBtn = e.target.closest('[data-open-dicom]');
+    if (dicomBtn) {
+      e.stopPropagation();
+      openDicomMprModal(dicomBtn.dataset.openDicom);
+      return;
+    }
+    if (e.target.closest('#tile-more-files')) {
+      state.dataSubMode = 'gallery';
+      switchRoute('data');
+      return;
+    }
+    const sel3d = e.target.closest('[data-select-3d-asset]');
+    if (sel3d) {
+      const asset = getActivePatient()?.assets.find((a) => a.id === sel3d.dataset.select3dAsset);
+      if (asset) loadAssetOnStage(asset);
+      return;
+    }
     const card = e.target.closest('[data-open-file]');
     if (card) openFileLightbox(card.dataset.openFile);
   });
@@ -3579,8 +3619,13 @@ function bindUIEvents() {
     else document.exitFullscreen?.();
   });
 
-  // Case Timeline encounter switching
-  document.getElementById('dashboard-timeline-list')?.addEventListener('click', (e) => {
+  // Case Timeline encounter switching (inline inside left Patient Summary card)
+  document.getElementById('patient-subtab-body')?.addEventListener('click', (e) => {
+    if (e.target.id === 'btn-reset-encounter-inline') {
+      state.activeEncounterId = null;
+      renderAll();
+      return;
+    }
     const item = e.target.closest('.timeline-item[data-encounter-id]');
     if (!item) return;
     const encId = item.dataset.encounterId;
@@ -4168,102 +4213,36 @@ function bindUIEvents() {
     state.caseStudioSelectedId = pid;
     state.activeEncounterId = null;
     state.dataStudioEncounter = 'all';
+    const nextP = getActivePatient();
+    if (inlineCbctWorkstation && nextP) {
+      inlineCbctWorkstation.setCaseLabel(`${nextP.caseBadge || ''} • ${nextP.patientId || ''}`);
+    }
     renderAll();
     loadModalityOnStage('facial');
   });
 
-  // Cohort Overview interactions (live search, coverage filter, matrix pagination, CSV export)
-  const viewOverview = document.getElementById('view-overview');
-  viewOverview?.addEventListener('input', (e) => {
-    if (e.target.id === 'ov-search') {
-      const pos = e.target.selectionStart || e.target.value.length;
-      state.overviewSearch = e.target.value;
-      state.overviewPage = 1;
-      renderCohortOverviewView();
-      const inp = document.getElementById('ov-search');
-      if (inp) {
-        inp.focus();
-        inp.setSelectionRange(pos, pos);
-      }
-    }
-  });
-  viewOverview?.addEventListener('change', (e) => {
-    if (e.target.id === 'ov-status-filter') {
-      state.overviewStatus = e.target.value;
-      state.overviewPage = 1;
-      renderCohortOverviewView();
-    } else if (e.target.id === 'ov-missing-filter') {
-      state.overviewMissingKey = e.target.value;
-      state.overviewPage = 1;
-      renderCohortOverviewView();
-    } else if (e.target.id === 'ov-sort') {
-      state.overviewSort = e.target.value;
-      state.overviewPage = 1;
-      renderCohortOverviewView();
-    } else if (e.target.id === 'ov-pagesize') {
-      state.overviewPageSize = Number(e.target.value) || 10;
-      state.overviewPage = 1;
-      renderCohortOverviewView();
-    }
-  });
-  viewOverview?.addEventListener('click', (e) => {
-    if (e.target.id === 'btn-ov-import') { openUploadModal(); return; }
-    if (e.target.id === 'btn-export-cohort-csv') { exportCohortCsv(); return; }
-    if (e.target.id === 'btn-ov-clear-missing') {
-      state.overviewMissingKey = 'all';
-      state.overviewPage = 1;
-      renderCohortOverviewView();
-      return;
-    }
-    if (e.target.closest('[data-ov-filter-incomplete]')) {
-      state.overviewMissingKey = state.overviewMissingKey === 'incomplete' ? 'all' : 'incomplete';
-      state.overviewPage = 1;
-      renderCohortOverviewView();
-      return;
-    }
-    const covKey = e.target.closest('[data-ov-cov-key]')?.dataset.ovCovKey;
-    if (covKey) {
-      state.overviewMissingKey = state.overviewMissingKey === covKey ? 'all' : covKey;
-      state.overviewPage = 1;
-      renderCohortOverviewView();
-      return;
-    }
-    const quickUp = e.target.closest('[data-ov-quick-upload]');
-    if (quickUp) {
-      if (quickUp.dataset.patientId) state.activePatientId = quickUp.dataset.patientId;
-      openUploadModal(null, '', quickUp.dataset.ovQuickUpload);
-      return;
-    }
-    const managePid = e.target.closest('[data-ov-manage]')?.dataset.ovManage;
-    if (managePid) {
-      state.activePatientId = managePid;
-      state.caseStudioSelectedId = managePid;
-      switchRoute('cases');
-      renderAll();
-      return;
-    }
-    const filesPid = e.target.closest('[data-ov-files]')?.dataset.ovFiles;
-    if (filesPid) {
-      state.activePatientId = filesPid;
-      state.dataStudioScope = 'active';
-      state.dataStudioEncounter = 'all';
-      switchRoute('data');
-      renderAll();
-      return;
-    }
-    const ovPageBtn = e.target.closest('[data-ov-page]');
-    if (ovPageBtn) {
-      state.overviewPage = Math.max(1, Number(ovPageBtn.dataset.ovPage) || 1);
-      renderCohortOverviewView();
-    }
-  });
-
-  // Patient Studio interactions (live search without losing focus)
+  // Patient Studio + Consolidated Cohort Overview interactions
   const viewCases = document.getElementById('view-cases');
   viewCases?.addEventListener('change', (e) => {
     if (e.target.id === 'ps-sort') {
       state.caseStudioSort = e.target.value;
       state.caseStudioPage = 1;
+      renderCaseLibraryView();
+    } else if (e.target.id === 'ov-status-filter') {
+      state.overviewStatus = e.target.value;
+      state.overviewPage = 1;
+      renderCaseLibraryView();
+    } else if (e.target.id === 'ov-missing-filter') {
+      state.overviewMissingKey = e.target.value;
+      state.overviewPage = 1;
+      renderCaseLibraryView();
+    } else if (e.target.id === 'ov-sort') {
+      state.overviewSort = e.target.value;
+      state.overviewPage = 1;
+      renderCaseLibraryView();
+    } else if (e.target.id === 'ov-pagesize') {
+      state.overviewPageSize = Number(e.target.value) || 10;
+      state.overviewPage = 1;
       renderCaseLibraryView();
     }
   });
@@ -4278,9 +4257,76 @@ function bindUIEvents() {
         inp.focus();
         inp.setSelectionRange(pos, pos);
       }
+    } else if (e.target.id === 'ov-search') {
+      const pos = e.target.selectionStart || e.target.value.length;
+      state.overviewSearch = e.target.value;
+      state.overviewPage = 1;
+      renderCaseLibraryView();
+      const inp = document.getElementById('ov-search');
+      if (inp) {
+        inp.focus();
+        inp.setSelectionRange(pos, pos);
+      }
     }
   });
   viewCases?.addEventListener('click', async (e) => {
+    const cSub = e.target.closest('[data-cases-submode]')?.dataset.casesSubmode;
+    if (cSub) {
+      state.casesSubMode = cSub;
+      renderCaseLibraryView();
+      return;
+    }
+    if (e.target.id === 'btn-ov-import') { openUploadModal(); return; }
+    if (e.target.id === 'btn-export-cohort-csv') { exportCohortCsv(); return; }
+    if (e.target.id === 'btn-ov-clear-missing') {
+      state.overviewMissingKey = 'all';
+      state.overviewPage = 1;
+      renderCaseLibraryView();
+      return;
+    }
+    if (e.target.closest('[data-ov-filter-incomplete]')) {
+      state.overviewMissingKey = state.overviewMissingKey === 'incomplete' ? 'all' : 'incomplete';
+      state.overviewPage = 1;
+      renderCaseLibraryView();
+      return;
+    }
+    const covKey = e.target.closest('[data-ov-cov-key]')?.dataset.ovCovKey;
+    if (covKey) {
+      state.overviewMissingKey = state.overviewMissingKey === covKey ? 'all' : covKey;
+      state.overviewPage = 1;
+      renderCaseLibraryView();
+      return;
+    }
+    const quickUp = e.target.closest('[data-ov-quick-upload]');
+    if (quickUp) {
+      if (quickUp.dataset.patientId) state.activePatientId = quickUp.dataset.patientId;
+      openUploadModal(null, '', quickUp.dataset.ovQuickUpload);
+      return;
+    }
+    const managePid = e.target.closest('[data-ov-manage]')?.dataset.ovManage;
+    if (managePid) {
+      state.activePatientId = managePid;
+      state.caseStudioSelectedId = managePid;
+      state.casesSubMode = 'detail';
+      renderAll();
+      return;
+    }
+    const filesPid = e.target.closest('[data-ov-files]')?.dataset.ovFiles;
+    if (filesPid) {
+      state.activePatientId = filesPid;
+      state.dataStudioScope = 'active';
+      state.dataStudioEncounter = 'all';
+      state.dataSubMode = 'table';
+      switchRoute('data');
+      renderAll();
+      return;
+    }
+    const ovPageBtn = e.target.closest('[data-ov-page]');
+    if (ovPageBtn) {
+      state.overviewPage = Math.max(1, Number(ovPageBtn.dataset.ovPage) || 1);
+      renderCaseLibraryView();
+      return;
+    }
     if (e.target.id === 'btn-studio-open-import') { openUploadModal(null, 'zip'); return; }
     const psPageBtn = e.target.closest('[data-ps-page]');
     if (psPageBtn) {
@@ -4435,6 +4481,18 @@ function bindUIEvents() {
     }
   });
   viewData?.addEventListener('click', async (e) => {
+    const dSub = e.target.closest('[data-data-submode]')?.dataset.dataSubmode;
+    if (dSub) {
+      state.dataSubMode = dSub;
+      renderDataStudioView();
+      return;
+    }
+    const gCat = e.target.closest('[data-data-gcat]')?.dataset.dataGcat;
+    if (gCat) {
+      state.dataGalleryCat = gCat;
+      renderDataStudioView();
+      return;
+    }
     if (e.target.id === 'btn-ds-import') { openUploadModal(); return; }
     const dsPageBtn = e.target.closest('[data-ds-page]');
     if (dsPageBtn) {
@@ -4553,9 +4611,17 @@ function bindUIEvents() {
     const icatBtn = e.target.closest('[data-icat]');
     if (icatBtn) {
       state.iconFilterCategory = icatBtn.dataset.icat;
-      renderIconPackView();
+      renderAboutView();
     }
-    if (e.target.id === 'btn-compare-encounters') switchRoute('media');
+    const aboutSub = e.target.closest('[data-about-submode]')?.dataset.aboutSubmode;
+    if (aboutSub) {
+      state.aboutSubMode = aboutSub;
+      renderAboutView();
+    }
+    if (e.target.id === 'btn-compare-encounters') {
+      state.dataSubMode = 'gallery';
+      switchRoute('data');
+    }
     const launchTool = e.target.closest('[data-launch-tool]')?.dataset.launchTool;
     if (launchTool) {
       switchRoute('dashboard');
@@ -4603,15 +4669,17 @@ function bindUIEvents() {
     }
   });
 
-  document.getElementById('view-icons')?.addEventListener('input', (e) => {
+  document.getElementById('view-about')?.addEventListener('input', (e) => {
     if (e.target.id === 'icon-pack-search') {
       state.iconSearchQuery = e.target.value;
-      renderIconPackView();
-      const inp = document.getElementById('icon-pack-search');
-      if (inp) {
-        inp.focus();
-        inp.setSelectionRange(inp.value.length, inp.value.length);
-      }
+      renderAboutView();
+      setTimeout(() => {
+        const inp = document.getElementById('icon-pack-search');
+        if (inp) {
+          inp.focus();
+          inp.setSelectionRange(inp.value.length, inp.value.length);
+        }
+      }, 20);
     }
   });
 
@@ -4647,44 +4715,51 @@ function bindUIEvents() {
 
   // Escape & Workstation Keyboard Shortcuts
   document.addEventListener('keydown', (e) => {
+    const tag = e.target?.tagName;
+    const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+
     const dicomModal = document.getElementById('dicom-modal');
-    if (dicomModal && !dicomModal.hidden && activeCbctWorkstation) {
-      if (e.key === 'Escape') {
-        closeModalById('dicom-modal');
-        return;
-      }
-      if (e.key === 'ArrowUp' || e.key === 'ArrowRight') {
-        e.preventDefault();
-        activeCbctWorkstation.stepPlane('axial', 1);
-        return;
-      }
-      if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') {
-        e.preventDefault();
-        activeCbctWorkstation.stepPlane('axial', -1);
-        return;
-      }
-      if (e.key === 'r' || e.key === 'R') {
-        activeCbctWorkstation.resetAll();
-        return;
-      }
-      if (e.key === 'c' || e.key === 'C') {
-        activeCbctWorkstation.state.showCrosshairs = !activeCbctWorkstation.state.showCrosshairs;
-        activeCbctWorkstation.syncControlsUI();
-        activeCbctWorkstation.scheduleRender();
-        return;
-      }
-      if (e.key === 'f' || e.key === 'F') {
-        document.getElementById('btn-dicom-ws-fs')?.click();
-        return;
-      }
-    }
+    const modalWsActive = Boolean(dicomModal && !dicomModal.hidden && activeCbctWorkstation);
+    const inlineWsActive = Boolean(state.activeRoute === 'cbct' && cbctStudioState.subMode === 'workstation' && inlineCbctWorkstation);
+    const cbctWs = modalWsActive ? activeCbctWorkstation : (inlineWsActive ? inlineCbctWorkstation : null);
+
     if (e.key === 'Escape') {
       const cmpM = document.getElementById('cbct-compare-modal');
       const capM = document.getElementById('cbct-cap-modal');
       if (cmpM && !cmpM.hidden) { closeModalById('cbct-compare-modal'); return; }
       if (capM && !capM.hidden) { closeModalById('cbct-cap-modal'); return; }
+      if (modalWsActive) { closeModalById('dicom-modal'); return; }
+      if (inlineWsActive && document.fullscreenElement) { document.exitFullscreen?.().catch(() => {}); return; }
       if (state.activeRoute === 'models' && state.triStudioFullscreen) {
         setTriStudioFullscreen(false, true);
+        return;
+      }
+    }
+
+    if (cbctWs && !isTyping) {
+      if (e.key === 'ArrowUp' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        cbctWs.stepPlane('axial', 1);
+        return;
+      }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') {
+        e.preventDefault();
+        cbctWs.stepPlane('axial', -1);
+        return;
+      }
+      if (e.key === 'r' || e.key === 'R') {
+        cbctWs.resetAll();
+        return;
+      }
+      if (e.key === 'c' || e.key === 'C') {
+        cbctWs.state.showCrosshairs = !cbctWs.state.showCrosshairs;
+        cbctWs.syncControlsUI();
+        cbctWs.scheduleRender();
+        return;
+      }
+      if (e.key === 'f' || e.key === 'F') {
+        if (modalWsActive) document.getElementById('btn-dicom-ws-fs')?.click();
+        else document.getElementById('btn-cbct-inline-fs')?.click();
       }
     }
   });
