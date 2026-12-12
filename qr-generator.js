@@ -389,3 +389,279 @@ export function renderQRToSVG(text, opts = {}) {
     <path d="${paths.join('')}" fill="${fg}"/>
   </svg>`;
 }
+
+export const ARTISTIC_QR_THEMES = [
+  {
+    id: 'opg-xray',
+    label: 'Phim OPG CBCT',
+    imageUrl: './assets/demo_cbct/cbct_sample_opg.png',
+    accent: '#0369a1',
+    darkColor: '#041226',
+    lightAlpha: 0.84,
+    tint: 'rgba(14, 165, 233, 0.14)',
+    cardGrad: ['#061224', '#0e2948']
+  },
+  {
+    id: 'digital-twin',
+    label: 'Digital Twin',
+    imageUrl: './assets/icons/png/patient-twin-vision.png',
+    accent: '#1d4ed8',
+    darkColor: '#05112a',
+    lightAlpha: 0.82,
+    tint: 'rgba(37, 99, 235, 0.12)',
+    cardGrad: ['#07132b', '#142c58']
+  },
+  {
+    id: 'bone-3d',
+    label: 'Xương 3D CBCT',
+    imageUrl: './assets/icons/png/anatomy-bone-avatar-3d.png',
+    accent: '#0f766e',
+    darkColor: '#041c1c',
+    lightAlpha: 0.82,
+    tint: 'rgba(20, 184, 166, 0.12)',
+    cardGrad: ['#051c20', '#0d363b']
+  },
+  {
+    id: 'dental-arch',
+    label: 'Cung hàm IOS',
+    imageUrl: './assets/icons/png/ios-model.png',
+    accent: '#0284c7',
+    darkColor: '#0a162c',
+    lightAlpha: 0.84,
+    tint: 'rgba(56, 189, 248, 0.10)',
+    cardGrad: ['#0a1830', '#183254']
+  },
+  {
+    id: 'classic',
+    label: 'Chuẩn Y khoa',
+    imageUrl: '',
+    accent: '#1d4ed8',
+    darkColor: '#091124',
+    lightAlpha: 0.98,
+    tint: '',
+    cardGrad: ['#0a1428', '#15284a']
+  }
+];
+
+const qrImageCache = new Map();
+
+function loadQrArtImage(url) {
+  if (!url) return Promise.resolve(null);
+  if (qrImageCache.has(url)) return qrImageCache.get(url);
+  const p = new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = url;
+  });
+  qrImageCache.set(url, p);
+  return p;
+}
+
+function drawRoundedRectPath(ctx, x, y, w, h, r) {
+  const rr = Math.min(r, w * 0.5, h * 0.5);
+  ctx.beginPath();
+  ctx.moveTo(x + rr, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rr);
+  ctx.arcTo(x + w, y + h, x, y + h, rr);
+  ctx.arcTo(x, y + h, x, y, rr);
+  ctx.arcTo(x, y, x + w, y, rr);
+  ctx.closePath();
+}
+
+function isInFinderZone(r, c, size) {
+  if (r <= 7 && c <= 7) return true;
+  if (r <= 7 && c >= size - 8) return true;
+  if (r >= size - 8 && c <= 7) return true;
+  return false;
+}
+
+function isInAlignmentZone(r, c, version) {
+  const pos = ALIGNMENT_POS[version] || [];
+  for (let i = 0; i < pos.length; i++) {
+    for (let j = 0; j < pos.length; j++) {
+      if ((i === 0 && j === 0) || (i === 0 && j === pos.length - 1) || (i === pos.length - 1 && j === 0)) continue;
+      if (Math.abs(r - pos[i]) <= 2 && Math.abs(c - pos[j]) <= 2) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Render Artistic Medical Record QR Art onto a Canvas / PNG Data URL.
+ * Preserves high-contrast module centers + stylized finder eyes so iOS/Android cameras scan reliably
+ * while showcasing medical record imagery (CBCT OPG, Digital Twin, 3D Bone, IOS Arch, or custom photo).
+ */
+export async function renderArtisticQRToDataURL(text, opts = {}) {
+  const { size, modules, version } = generateQRMatrix(text);
+  const theme = ARTISTIC_QR_THEMES.find((t) => t.id === opts.themeId) || ARTISTIC_QR_THEMES[0];
+  const imgUrl = opts.customImageUrl || theme.imageUrl;
+  const artImg = await loadQrArtImage(imgUrl);
+
+  const quiet = opts.quiet ?? 2.5;
+  const qrPx = opts.sizePx ?? 640;
+  const withCardFrame = Boolean(opts.withCardFrame);
+  const canvasW = withCardFrame ? 760 : qrPx;
+  const canvasH = withCardFrame ? 910 : qrPx;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = canvasW;
+  canvas.height = canvasH;
+  const ctx = canvas.getContext('2d');
+
+  let ox = 0;
+  let oy = 0;
+  if (withCardFrame) {
+    const grad = ctx.createLinearGradient(0, 0, canvasW, canvasH);
+    grad.addColorStop(0, theme.cardGrad[0]);
+    grad.addColorStop(1, theme.cardGrad[1]);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, canvasW, canvasH);
+
+    // Header
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = '700 18px Inter, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('MMCR • DIGITAL PATIENT TWIN QR ART', canvasW * 0.5, 44);
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 26px "Plus Jakarta Sans", Inter, sans-serif';
+    ctx.fillText(`${opts.caseBadge || 'Case #001'} • ${opts.patientId || 'VH-2025-001'}`, canvasW * 0.5, 80);
+
+    ox = Math.round((canvasW - qrPx) * 0.5);
+    oy = 104;
+  }
+
+  // Crisp white quiet-zone container
+  ctx.save();
+  drawRoundedRectPath(ctx, ox, oy, qrPx, qrPx, 20);
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+  ctx.clip();
+
+  const cell = qrPx / (size + quiet * 2);
+  const gridX = ox + quiet * cell;
+  const gridY = oy + quiet * cell;
+  const gridW = size * cell;
+
+  // 1. Background Medical Record Artwork (cover crop inside QR matrix)
+  if (artImg) {
+    ctx.save();
+    drawRoundedRectPath(ctx, gridX, gridY, gridW, gridW, 10);
+    ctx.clip();
+    const scale = Math.max(gridW / artImg.width, gridW / artImg.height);
+    const dw = artImg.width * scale;
+    const dh = artImg.height * scale;
+    ctx.filter = 'contrast(1.08) saturate(1.15)';
+    ctx.drawImage(artImg, gridX + (gridW - dw) * 0.5, gridY + (gridW - dh) * 0.5, dw, dh);
+    ctx.filter = 'none';
+    if (theme.tint) {
+      ctx.fillStyle = theme.tint;
+      ctx.fillRect(gridX, gridY, gridW, gridW);
+    }
+    ctx.restore();
+  }
+
+  // 2. Stylized Finder Patterns (3 corners) with crisp white halo for instant camera lock
+  const drawFinderEye = (row, col) => {
+    const fx = gridX + col * cell;
+    const fy = gridY + row * cell;
+    // White separator halo
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
+    drawRoundedRectPath(ctx, fx - cell * 0.85, fy - cell * 0.85, cell * 8.7, cell * 8.7, cell * 1.4);
+    ctx.fill();
+    // Outer 7x7 dark squircle
+    ctx.fillStyle = theme.darkColor;
+    drawRoundedRectPath(ctx, fx, fy, cell * 7, cell * 7, cell * 1.45);
+    ctx.fill();
+    // Inner 5x5 white squircle
+    ctx.fillStyle = '#ffffff';
+    drawRoundedRectPath(ctx, fx + cell, fy + cell, cell * 5, cell * 5, cell * 0.95);
+    ctx.fill();
+    // Center 3x3 medical accent core
+    ctx.fillStyle = theme.accent;
+    drawRoundedRectPath(ctx, fx + cell * 2, fy + cell * 2, cell * 3, cell * 3, cell * 0.72);
+    ctx.fill();
+  };
+
+  drawFinderEye(0, 0);
+  drawFinderEye(0, size - 7);
+  drawFinderEye(size - 7, 0);
+
+  // 3. Data & Alignment Modules (luminance-preserving halftone micro-dots)
+  const isArt = Boolean(artImg);
+  const darkDot = isArt ? 0.58 : 0.88;
+  const lightDot = 0.52;
+
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      if (isInFinderZone(r, c, size)) continue;
+      const dark = modules[r][c] === 1;
+      const isAlign = isInAlignmentZone(r, c, version);
+      const cx = gridX + (c + 0.5) * cell;
+      const cy = gridY + (r + 0.5) * cell;
+
+      if (isAlign) {
+        const s = cell * (isArt ? 0.82 : 0.92);
+        ctx.fillStyle = dark ? theme.darkColor : 'rgba(255, 255, 255, 0.94)';
+        drawRoundedRectPath(ctx, cx - s * 0.5, cy - s * 0.5, s, s, s * 0.25);
+        ctx.fill();
+        continue;
+      }
+
+      if (dark) {
+        const s = cell * darkDot;
+        ctx.fillStyle = theme.darkColor;
+        drawRoundedRectPath(ctx, cx - s * 0.5, cy - s * 0.5, s, s, s * 0.36);
+        ctx.fill();
+      } else if (isArt) {
+        const s = cell * lightDot;
+        ctx.fillStyle = `rgba(255, 255, 255, ${theme.lightAlpha})`;
+        drawRoundedRectPath(ctx, cx - s * 0.5, cy - s * 0.5, s, s, s * 0.42);
+        ctx.fill();
+      }
+    }
+  }
+
+  // 4. Subtle Center Medical Cross Emblem (<= 8% of area, safe within ECC-M)
+  const badgeR = gridW * 0.085;
+  const midX = gridX + gridW * 0.5;
+  const midY = gridY + gridW * 0.5;
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
+  ctx.beginPath();
+  ctx.arc(midX, midY, badgeR, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = theme.accent;
+  ctx.lineWidth = Math.max(2, cell * 0.28);
+  ctx.stroke();
+
+  // Crisp medical cross inside center emblem
+  const arm = badgeR * 0.52;
+  const thick = badgeR * 0.24;
+  ctx.fillStyle = theme.accent;
+  drawRoundedRectPath(ctx, midX - arm, midY - thick * 0.5, arm * 2, thick, 3);
+  ctx.fill();
+  drawRoundedRectPath(ctx, midX - thick * 0.5, midY - arm, thick, arm * 2, 3);
+  ctx.fill();
+
+  ctx.restore();
+
+  if (withCardFrame) {
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '500 16px Inter, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    const diag = String(opts.diagnosis || 'Hồ sơ Số Đa phương thức (3D Facial • IOS • CBCT)').slice(0, 62);
+    ctx.fillText(diag, canvasW * 0.5, oy + qrPx + 42);
+
+    ctx.fillStyle = '#7dd3fc';
+    ctx.font = '600 15px Inter, system-ui, sans-serif';
+    ctx.fillText('Quét bằng Camera iPad / Điện thoại để mở hồ sơ 3D & CBCT Multislice', canvasW * 0.5, oy + qrPx + 74);
+
+    ctx.fillStyle = '#64748b';
+    ctx.font = '500 12px JetBrains Mono, monospace';
+    ctx.fillText(`${theme.label} • De-identified Clinical QR Art`, canvasW * 0.5, oy + qrPx + 104);
+  }
+
+  return canvas.toDataURL('image/png');
+}

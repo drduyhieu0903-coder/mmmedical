@@ -7,7 +7,7 @@ import {
 import { mountCBCTWorkstation } from './cbct-mpr-viewer.js';
 import { listCbctCaptures, openPrintableCbctReport, BUILTIN_CBCT_STUDY_ID } from './cbct-study-manager.js';
 import { MMCRViewer3D } from './viewer-3d.js';
-import { renderQRToSVG } from './qr-generator.js';
+import { renderQRToSVG, renderArtisticQRToDataURL } from './qr-generator.js';
 
 const DEMO_ACCOUNTS = {
   admin: 'Mmcr@2026',
@@ -671,7 +671,15 @@ async function renderSettingsTab() {
   document.getElementById('m-qr-mode-pub')?.classList.toggle('active', state.qrMode === 'pub');
   document.getElementById('m-qr-url').textContent = shareUrl;
   const qrBox = document.getElementById('m-qr-svg');
-  if (qrBox) qrBox.innerHTML = renderQRToSVG(shareUrl, { fg: '#0f172a', bg: '#ffffff' });
+  if (qrBox) {
+    renderArtisticQRToDataURL(shareUrl, { themeId: 'opg-xray', sizePx: 440, withCardFrame: false })
+      .then((dataUrl) => {
+        qrBox.innerHTML = `<img src="${dataUrl}" alt="Artistic Medical QR Code" style="width:100%;height:100%;object-fit:contain;border-radius:10px;display:block;" />`;
+      })
+      .catch(() => {
+        qrBox.innerHTML = renderQRToSVG(shareUrl, { fg: '#0f172a', bg: '#ffffff' });
+      });
+  }
 }
 
 function renderAll() {

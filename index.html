@@ -1113,19 +1113,31 @@
         <button type="button" class="modal-close" data-close-modal="ipad-qr-modal">✕</button>
       </div>
       <div class="modal-body upload-form">
-        <p style="margin:0;font-size:13px;color:var(--text-muted);line-height:1.45;">
-          Dùng Camera trên iPad quét mã QR bên dưới (chung mạng Wi-Fi hoặc qua Internet) để mở giao diện cảm ứng iPad trực tiếp với đầy đủ 3D Studio, Bệnh nhân, CBCT Multislice và Chụp tải lên.
+        <p style="margin:0;font-size:12.5px;color:var(--text-muted);line-height:1.45;">
+          Mã <strong>Artistic Medical QR Art</strong> kết hợp hình ảnh hồ sơ y tế (OPG CBCT, Digital Twin, Xương 3D, Cung hàm) — quét trực tiếp bằng Camera iPad / Điện thoại.
         </p>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
           <button type="button" class="chip-sm active" id="btn-ipad-mode-lan">Wi-Fi nội bộ (LAN)</button>
-          <button type="button" class="chip-sm" id="btn-ipad-mode-pub">Internet (Cloudflare / Cloud)</button>
+          <button type="button" class="chip-sm" id="btn-ipad-mode-pub">Internet (Cloud)</button>
           <button type="button" class="chip-sm" id="btn-cf-refresh" title="Tạo lại link Cloudflare Quick Tunnel">↻ Đổi link Cloud</button>
         </div>
-        <div class="ipad-qr-box" id="ipad-qr-frame"></div>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;" id="qr-art-theme-bar">
+          <button type="button" class="chip-sm active" data-qr-theme="opg-xray">Phim OPG CBCT</button>
+          <button type="button" class="chip-sm" data-qr-theme="digital-twin">Digital Twin</button>
+          <button type="button" class="chip-sm" data-qr-theme="bone-3d">Xương 3D</button>
+          <button type="button" class="chip-sm" data-qr-theme="dental-arch">Cung hàm IOS</button>
+          <button type="button" class="chip-sm" data-qr-theme="classic">Chuẩn Y khoa</button>
+          <button type="button" class="chip-sm" id="btn-qr-custom-img" title="Dùng ảnh ca bệnh riêng làm nền QR Art">🖼 Ảnh riêng</button>
+          <input type="file" id="inp-qr-custom-img" accept="image/*" hidden />
+        </div>
+        <div class="ipad-qr-box" id="ipad-qr-frame" style="padding:10px;background:linear-gradient(145deg,#071329,#12294c);border-radius:16px;"></div>
         <div class="mono ipad-qr-url-box" id="ipad-qr-url">http://localhost:8123/ipad</div>
         <div class="modal-actions-end" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
-          <button type="button" class="btn-ghost" id="btn-copy-ipad-url">Sao chép link</button>
-          <a href="./ipad" class="btn-primary-glow" id="btn-preview-ipad" style="text-decoration:none;">Mở giao diện iPad ngay →</a>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn-ghost" id="btn-copy-ipad-url">Sao chép link</button>
+            <button type="button" class="btn-ghost" id="btn-download-qr-art">⬇ Tải ảnh QR Art</button>
+          </div>
+          <a href="./ipad" class="btn-primary-glow" id="btn-preview-ipad" style="text-decoration:none;">Mở giao diện iPad →</a>
         </div>
       </div>
     </div>

@@ -20,7 +20,7 @@ import {
   openPrintableCbctReport
 } from './cbct-study-manager.js';
 import { MMCRViewer3D } from './viewer-3d.js';
-import { renderQRToSVG } from './qr-generator.js';
+import { renderQRToSVG, renderArtisticQRToDataURL } from './qr-generator.js';
 
 const cbctStudioState = {
   subMode: 'workstation', // 'workstation' | 'library'
@@ -3076,24 +3076,85 @@ function bindUIEvents() {
     b.addEventListener('click', () => applyTheme(b.dataset.setTheme));
   });
 
-  // Desktop -> iPad / Mobile QR Launcher
+  // Desktop -> iPad / Mobile Artistic Medical QR Art Launcher
   let ipadNetInfo = null;
   let ipadQrMode = 'lan';
-  const renderIpadQrModalContent = () => {
+  let qrArtThemeId = 'opg-xray';
+  let qrArtCustomImageUrl = '';
+  const getCurrentQrModalUrl = () => {
     const p = getActivePatient();
     const base = ipadQrMode === 'pub' && ipadNetInfo?.ipadPublicUrl
       ? ipadNetInfo.ipadPublicUrl
       : (ipadNetInfo?.ipadLanUrl || `${window.location.origin}/ipad`);
-    const url = `${base}?patient=${encodeURIComponent(p?.patientId || 'VH-2025-001')}`;
+    return `${base}?patient=${encodeURIComponent(p?.patientId || 'VH-2025-001')}`;
+  };
+  const renderIpadQrModalContent = async () => {
+    const p = getActivePatient();
+    const url = getCurrentQrModalUrl();
     document.getElementById('btn-ipad-mode-lan')?.classList.toggle('active', ipadQrMode === 'lan');
     document.getElementById('btn-ipad-mode-pub')?.classList.toggle('active', ipadQrMode === 'pub');
+    document.querySelectorAll('#qr-art-theme-bar [data-qr-theme]').forEach((b) => {
+      b.classList.toggle('active', !qrArtCustomImageUrl && b.dataset.qrTheme === qrArtThemeId);
+    });
     const urlEl = document.getElementById('ipad-qr-url');
     if (urlEl) urlEl.textContent = url;
-    const frame = document.getElementById('ipad-qr-frame');
-    if (frame) frame.innerHTML = renderQRToSVG(url, { fg: '#0f172a', bg: '#ffffff' });
     const prevLink = document.getElementById('btn-preview-ipad');
     if (prevLink) prevLink.href = `./ipad?patient=${encodeURIComponent(p?.patientId || 'VH-2025-001')}`;
+    const frame = document.getElementById('ipad-qr-frame');
+    if (frame) {
+      try {
+        const dataUrl = await renderArtisticQRToDataURL(url, {
+          themeId: qrArtThemeId,
+          customImageUrl: qrArtCustomImageUrl,
+          sizePx: 520,
+          withCardFrame: false
+        });
+        frame.innerHTML = `<img src="${dataUrl}" alt="Artistic Medical QR Code" style="width:236px;height:236px;border-radius:12px;display:block;margin:0 auto;box-shadow:0 8px 24px rgba(0,0,0,0.45);" />`;
+      } catch {
+        frame.innerHTML = renderQRToSVG(url, { fg: '#0f172a', bg: '#ffffff' });
+      }
+    }
   };
+
+  document.getElementById('qr-art-theme-bar')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-qr-theme]');
+    if (!btn) return;
+    qrArtThemeId = btn.dataset.qrTheme;
+    qrArtCustomImageUrl = '';
+    renderIpadQrModalContent();
+  });
+  document.getElementById('btn-qr-custom-img')?.addEventListener('click', () => {
+    document.getElementById('inp-qr-custom-img')?.click();
+  });
+  document.getElementById('inp-qr-custom-img')?.addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const rd = new FileReader();
+    rd.onload = () => {
+      qrArtCustomImageUrl = String(rd.result || '');
+      renderIpadQrModalContent();
+    };
+    rd.readAsDataURL(file);
+    e.target.value = '';
+  });
+  document.getElementById('btn-download-qr-art')?.addEventListener('click', async () => {
+    const p = getActivePatient();
+    const url = getCurrentQrModalUrl();
+    const posterUrl = await renderArtisticQRToDataURL(url, {
+      themeId: qrArtThemeId,
+      customImageUrl: qrArtCustomImageUrl,
+      sizePx: 620,
+      withCardFrame: true,
+      caseBadge: p?.caseBadge || 'Case #001',
+      patientId: p?.patientId || 'VH-2025-001',
+      diagnosis: p?.diagnosis || ''
+    });
+    const a = document.createElement('a');
+    a.href = posterUrl;
+    a.download = `MMCR_QR_Art_${p?.patientId || 'Case'}_${qrArtThemeId}.png`;
+    a.click();
+    showToast('Đã tải thẻ Artistic Medical QR Art (.PNG)!', 'success');
+  });
 
   document.getElementById('btn-switch-to-ipad')?.addEventListener('click', () => {
     try { sessionStorage.removeItem('mmcr_prefer_desktop'); } catch { /* ignore */ }
