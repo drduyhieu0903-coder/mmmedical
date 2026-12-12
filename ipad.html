@@ -252,25 +252,12 @@
           <div class="m-card m-mpr-card" id="m-mpr-section">
             <div class="m-mpr-top">
               <div>
-                <strong>CBCT 3-Mặt phẳng (Axial • Coronal • Sagittal)</strong>
-                <small>Kéo thanh trượt bằng ngón tay để khảo sát lát cắt giải phẫu</small>
+                <strong>CBCT Workstation 4-Mặt Phẳng (Axial • Coronal • Sagittal • OPG)</strong>
+                <small>Khối 618 lát cắt thực tế • Chạm kéo tâm trục, đổi cửa sổ xương &amp; đo mm trực tiếp</small>
               </div>
-              <span class="m-badge">DICOM MPR Demo</span>
+              <span class="m-badge">618 Slices • 0.68mm</span>
             </div>
-            <div class="m-mpr-grid">
-              <div class="m-mpr-pane">
-                <canvas id="m-mpr-axial" width="240" height="200"></canvas>
-                <label><span>Axial</span><input type="range" id="m-rng-axial" min="0.05" max="0.95" step="0.02" value="0.52" /></label>
-              </div>
-              <div class="m-mpr-pane">
-                <canvas id="m-mpr-coronal" width="240" height="200"></canvas>
-                <label><span>Coronal</span><input type="range" id="m-rng-coronal" min="0.05" max="0.95" step="0.02" value="0.48" /></label>
-              </div>
-              <div class="m-mpr-pane">
-                <canvas id="m-mpr-sagittal" width="240" height="200"></canvas>
-                <label><span>Sagittal</span><input type="range" id="m-rng-sagittal" min="0.05" max="0.95" step="0.02" value="0.50" /></label>
-              </div>
-            </div>
+            <div id="m-cbct-workstation-root" class="m-cbct-ws-host"></div>
           </div>
           <div class="m-media-grid" id="m-media-grid"></div>
         </div>

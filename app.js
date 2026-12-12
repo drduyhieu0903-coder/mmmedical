@@ -5,9 +5,9 @@ import {
   getSyntheticAvatarUrl,
   getModalityThumbUrl,
   getAssetCardThumbUrl,
-  getClinicalGuideSpec,
-  drawCBCTMprSlices
+  getClinicalGuideSpec
 } from './clinical-media.js';
+import { mountCBCTWorkstation } from './cbct-mpr-viewer.js';
 import { MMCRViewer3D } from './viewer-3d.js';
 import { renderQRToSVG } from './qr-generator.js';
 
@@ -81,6 +81,7 @@ let activeTriDragPane = null;
 let triNativeFsActive = false;
 let triLoadedPatientId = '';
 const triLoadedAssetIds = { facial: '', ios: '', cbct: '' };
+let activeCbctWorkstation = null;
 
 /* ==================== UTILITIES ==================== */
 function showToast(msg) {
@@ -2053,22 +2054,22 @@ function renderAnalysisView() {
   el.innerHTML = `
     <div class="section-page-head">
       <div>
-        <h2>Analysis Tools &amp; OHIF DICOM Bridge — ${escapeHtml(p.caseBadge)}</h2>
-        <p>Architectural distinction (PDF §9): Three.js renders surface segmentation meshes, while volumetric CBCT slices belong to DICOM MPR / OHIF.</p>
+        <h2>Phân tích Lâm sàng &amp; Đọc phim CBCT — ${escapeHtml(p.caseBadge)}</h2>
+        <p>Đọc trực tiếp khối CBCT 3D thực tế qua 4 mặt phẳng Axial • Coronal • Sagittal • OPG, song song với mô hình bề mặt 3D.</p>
       </div>
       <div style="display:flex;gap:8px;">
-        <button type="button" class="btn-primary-glow" id="btn-launch-dicom-mpr">Open Interactive CBCT DICOM MPR</button>
-        <button type="button" class="btn-ghost" id="btn-back-dashboard">← Return to 3D Stage</button>
+        <button type="button" class="btn-primary-glow" id="btn-launch-dicom-mpr">Mở trình đọc CBCT MPR</button>
+        <button type="button" class="btn-ghost" id="btn-back-dashboard">← Về màn hình 3D</button>
       </div>
     </div>
     <div class="cards-grid-3">
       <article class="glass-card about-panel">
         <img src="${getIconPngUrl('dicom-slices-viewer')}" alt="DICOM Slice Tool" class="analysis-icon-hero" />
-        <h3 style="margin-top:0;">1. Cross-Section &amp; DICOM Slices</h3>
-        <p style="font-size:12.5px;color:var(--text-muted);">Cuts open Facial, IOS, or CBCT surface meshes along X/Y/Z axes, or opens multi-planar CBCT slices.</p>
+        <h3 style="margin-top:0;">1. Volumetric CBCT MPR Workstation</h3>
+        <p style="font-size:12.5px;color:var(--text-muted);">Đọc phim CBCT thực tế (618 lát cắt gốc, đẳng hướng 0.68mm) qua 4 mặt phẳng đồng bộ: Axial, Coronal, Sagittal &amp; Toàn cảnh cong OPG, kèm đo mm/góc/ống thần kinh IAN và nạp DICOM (.dcm/.zip).</p>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button type="button" class="btn-primary-glow" data-launch-tool="slice">Activate 3D Slice</button>
-          <button type="button" class="btn-ghost" id="btn-launch-dicom-mpr-card">CBCT MPR</button>
+          <button type="button" class="btn-primary-glow" id="btn-launch-dicom-mpr-card">Mở CBCT MPR Workstation</button>
+          <button type="button" class="btn-ghost" data-launch-tool="slice">3D Mesh Slice</button>
         </div>
       </article>
       <article class="glass-card about-panel">
@@ -2289,60 +2290,40 @@ function openFileLightbox(assetId) {
   modal.hidden = false;
 }
 
+function closeModalById(closeId) {
+  const modalEl = document.getElementById(closeId);
+  if (!modalEl) return;
+  modalEl.hidden = true;
+  if (closeId === 'dicom-modal') {
+    if (document.fullscreenElement === document.getElementById('dicom-modal-panel')) {
+      document.exitFullscreen?.().catch(() => {});
+    }
+    activeCbctWorkstation?.dispose();
+    activeCbctWorkstation = null;
+    const body = document.getElementById('dicom-modal-body');
+    if (body) body.innerHTML = '';
+  }
+}
+
 function openDicomMprModal(assetId) {
   const p = getActivePatient();
-  const asset = p?.assets.find((a) => a.id === assetId);
+  const asset = p?.assets.find((a) => a.id === assetId) || p?.assets.find((a) => a.modality === 'cbct');
   const modal = document.getElementById('dicom-modal');
   const body = document.getElementById('dicom-modal-body');
-  document.getElementById('dicom-modal-title').textContent = `CBCT DICOM MPR Viewer — ${p.caseBadge} (${asset?.dicomStudyUid || '1.2.840.10008.MMCR.DEMO'})`;
+  if (!modal || !body) return;
 
-  body.innerHTML = `
-    <div class="disclaimer-mini" style="margin-bottom:12px;">
-      Architectural Separation (PDF §9): Volumetric DICOM slices run through the OHIF / Orthanc DICOMweb pipeline, separate from the Three.js STL surface mesh viewer.
-    </div>
-    <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:12px;font-size:12px;align-items:center;">
-      <label>Window Contrast: <input type="range" id="mpr-ww" min="0.5" max="1.8" step="0.05" value="1.05" /></label>
-      <label>Window Level: <input type="range" id="mpr-wl" min="-0.6" max="0.8" step="0.05" value="0.05" /></label>
-      <span class="hud-badge">Voxel: 0.2 mm isotropic • De-identified Study</span>
-    </div>
-    <div class="mpr-grid">
-      <div class="mpr-pane">
-        <canvas id="mpr-axial" width="300" height="260"></canvas>
-        <input type="range" id="mpr-sl-axial" min="0" max="1" step="0.01" value="0.5" />
-      </div>
-      <div class="mpr-pane">
-        <canvas id="mpr-coronal" width="300" height="260"></canvas>
-        <input type="range" id="mpr-sl-coronal" min="0" max="1" step="0.01" value="0.5" />
-      </div>
-      <div class="mpr-pane">
-        <canvas id="mpr-sagittal" width="300" height="260"></canvas>
-        <input type="range" id="mpr-sl-sagittal" min="0" max="1" step="0.01" value="0.5" />
-      </div>
-    </div>
-  `;
+  activeCbctWorkstation?.dispose();
+  activeCbctWorkstation = null;
 
-  const redraw = () => {
-    drawCBCTMprSlices(
-      {
-        axial: document.getElementById('mpr-axial'),
-        coronal: document.getElementById('mpr-coronal'),
-        sagittal: document.getElementById('mpr-sagittal')
-      },
-      {
-        axial: Number(document.getElementById('mpr-sl-axial').value),
-        coronal: Number(document.getElementById('mpr-sl-coronal').value),
-        sagittal: Number(document.getElementById('mpr-sl-sagittal').value)
-      },
-      Number(document.getElementById('mpr-ww').value),
-      Number(document.getElementById('mpr-wl').value)
-    );
-  };
-
-  ['mpr-sl-axial', 'mpr-sl-coronal', 'mpr-sl-sagittal', 'mpr-ww', 'mpr-wl'].forEach((id) => {
-    document.getElementById(id)?.addEventListener('input', redraw);
-  });
+  document.getElementById('dicom-modal-title').textContent = `CBCT MPR Workstation — ${p?.caseBadge || 'MMCR'} (${asset?.dicomStudyUid || 'NNT-CBCT-618-SLICE'})`;
+  body.innerHTML = '<div id="cbct-ws-host" style="height:100%;width:100%;"></div>';
   modal.hidden = false;
-  redraw();
+
+  const host = document.getElementById('cbct-ws-host');
+  activeCbctWorkstation = mountCBCTWorkstation(host, {
+    compact: false,
+    caseLabel: `${p?.caseBadge || ''} • ${p?.patientId || ''}`
+  });
 }
 
 const IMPORT_MODALITY_OPTIONS = [
@@ -4184,7 +4165,19 @@ function bindUIEvents() {
   document.body.addEventListener('click', async (e) => {
     const closeId = e.target.closest('[data-close-modal]')?.dataset.closeModal;
     if (closeId) {
-      document.getElementById(closeId).hidden = true;
+      closeModalById(closeId);
+      return;
+    }
+    if (e.target.id === 'btn-dicom-ws-fs') {
+      const panel = document.getElementById('dicom-modal-panel');
+      if (panel) {
+        if (document.fullscreenElement === panel) {
+          document.exitFullscreen?.().catch(() => {});
+        } else {
+          panel.requestFullscreen?.().catch(() => {});
+        }
+        setTimeout(() => activeCbctWorkstation?.scheduleRender(), 80);
+      }
       return;
     }
     const guideUploadSlot = e.target.closest('[data-guide-upload-slot]')?.dataset.guideUploadSlot;
@@ -4274,6 +4267,10 @@ function bindUIEvents() {
   document.getElementById('btn-notifications')?.addEventListener('click', () => switchRoute('about'));
 
   // Launch Fullscreen Tri-Viewport 3D Studio from Dashboard stage
+  document.getElementById('btn-launch-mpr-quick')?.addEventListener('click', () => {
+    const cbct = getActivePatient()?.assets.find((a) => a.modality === 'cbct');
+    openDicomMprModal(cbct?.id || '');
+  });
   document.getElementById('btn-launch-tri-studio')?.addEventListener('click', () => {
     state.triStudioFullscreen = true;
     switchRoute('models');
@@ -4297,8 +4294,39 @@ function bindUIEvents() {
   document.addEventListener('fullscreenchange', handleFullscreenChange);
   document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
 
-  // Escape exits Tri-Studio fullscreen cleanly
+  // Escape & Workstation Keyboard Shortcuts
   document.addEventListener('keydown', (e) => {
+    const dicomModal = document.getElementById('dicom-modal');
+    if (dicomModal && !dicomModal.hidden && activeCbctWorkstation) {
+      if (e.key === 'Escape') {
+        closeModalById('dicom-modal');
+        return;
+      }
+      if (e.key === 'ArrowUp' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        activeCbctWorkstation.stepPlane('axial', 1);
+        return;
+      }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') {
+        e.preventDefault();
+        activeCbctWorkstation.stepPlane('axial', -1);
+        return;
+      }
+      if (e.key === 'r' || e.key === 'R') {
+        activeCbctWorkstation.resetAll();
+        return;
+      }
+      if (e.key === 'c' || e.key === 'C') {
+        activeCbctWorkstation.state.showCrosshairs = !activeCbctWorkstation.state.showCrosshairs;
+        activeCbctWorkstation.syncControlsUI();
+        activeCbctWorkstation.scheduleRender();
+        return;
+      }
+      if (e.key === 'f' || e.key === 'F') {
+        document.getElementById('btn-dicom-ws-fs')?.click();
+        return;
+      }
+    }
     if (e.key === 'Escape' && state.activeRoute === 'models' && state.triStudioFullscreen) {
       setTriStudioFullscreen(false, true);
     }

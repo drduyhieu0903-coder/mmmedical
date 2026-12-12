@@ -2,9 +2,9 @@ import { SEED_PATIENTS } from './data/mmcr-seed.js';
 import {
   getSyntheticAvatarUrl,
   getAssetCardThumbUrl,
-  getClinicalGuideSpec,
-  drawCBCTMprSlices
+  getClinicalGuideSpec
 } from './clinical-media.js';
+import { mountCBCTWorkstation } from './cbct-mpr-viewer.js';
 import { MMCRViewer3D } from './viewer-3d.js';
 import { renderQRToSVG } from './qr-generator.js';
 
@@ -59,6 +59,7 @@ const loadedAssetIds = ['', '', ''];
 let loadedPatientId = '';
 let activeDragIdx = null;
 let syncLock = false;
+let ipadCbctWs = null;
 
 function escapeHtml(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -400,17 +401,18 @@ function renderPatientsTab() {
   `;
 }
 
-function redrawMprCanvases() {
-  drawCBCTMprSlices(
-    {
-      axial: document.getElementById('m-mpr-axial'),
-      coronal: document.getElementById('m-mpr-coronal'),
-      sagittal: document.getElementById('m-mpr-sagittal')
-    },
-    state.mprSlice,
-    1.0,
-    0.0
-  );
+function ensureIpadCbctWorkstation(patient) {
+  const host = document.getElementById('m-cbct-workstation-root');
+  if (!host) return;
+  if (!ipadCbctWs) {
+    ipadCbctWs = mountCBCTWorkstation(host, {
+      compact: true,
+      caseLabel: `${patient?.caseBadge || ''} • ${patient?.patientId || ''}`
+    });
+  } else {
+    ipadCbctWs.setCaseLabel(`${patient?.caseBadge || ''} • ${patient?.patientId || ''}`);
+    ipadCbctWs.scheduleRender();
+  }
 }
 
 function renderMediaTab() {
@@ -420,7 +422,7 @@ function renderMediaTab() {
   const mprSec = document.getElementById('m-mpr-section');
   if (mprSec) {
     mprSec.hidden = !(state.mediaCat === 'all' || state.mediaCat === 'mpr');
-    if (!mprSec.hidden) redrawMprCanvases();
+    if (!mprSec.hidden) ensureIpadCbctWorkstation(p);
   }
 
   const grid = document.getElementById('m-media-grid');
@@ -936,12 +938,6 @@ function bindEvents() {
     document.querySelectorAll('[data-m-media-cat]').forEach((x) => x.classList.toggle('active', x === b));
     renderMediaTab();
   });
-  ['axial', 'coronal', 'sagittal'].forEach((plane) => {
-    document.getElementById(`m-rng-${plane}`)?.addEventListener('input', (e) => {
-      state.mprSlice[plane] = Number(e.target.value);
-      redrawMprCanvases();
-    });
-  });
   document.getElementById('m-media-grid')?.addEventListener('click', (e) => {
     const card = e.target.closest('[data-m-open-asset]');
     if (card) openMediaLightbox(card.dataset.mOpenAsset);
@@ -984,6 +980,8 @@ function bindEvents() {
   window.addEventListener('orientationchange', () => setTimeout(syncVisibleViewers, 160));
   document.addEventListener('visibilitychange', () => { if (!document.hidden) syncVisibleViewers(); });
   window.addEventListener('pagehide', () => {
+    ipadCbctWs?.dispose();
+    ipadCbctWs = null;
     for (let i = 0; i < 3; i++) {
       viewers[i]?.dispose();
       viewers[i] = null;

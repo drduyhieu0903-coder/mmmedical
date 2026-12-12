@@ -37,6 +37,7 @@ const MIME_TYPES = {
   '.webp': 'image/webp',
   '.ico': 'image/x-icon',
   '.stl': 'application/octet-stream',
+  '.vxl': 'application/octet-stream',
   '.glb': 'model/gltf-binary',
   '.gltf': 'model/gltf+json',
   '.ply': 'application/octet-stream',

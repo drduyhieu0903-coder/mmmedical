@@ -243,6 +243,7 @@
                     <span>Exocad View</span>
                   </button>
                   <button type="button" class="mod-tab mod-add-btn" id="btn-stage-add" title="Add 3D Scan to Encounter">+</button>
+                  <button type="button" class="btn-tri-launch" id="btn-launch-mpr-quick" title="Mở Trình đọc phim CBCT MPR 4 mặt phẳng (Axial • Coronal • Sagittal • OPG)">▦ CBCT MPR</button>
                   <button type="button" class="btn-tri-launch" id="btn-launch-tri-studio" title="Mở 3D Studio Toàn màn hình (Facial + IOS + CBCT)">⛶ 3D Studio (3 Model)</button>
                 </div>
 
@@ -486,18 +487,21 @@
     </div>
   </div>
 
-  <!-- MODAL: CBCT DICOM MULTI-PLANAR SLICE VIEWER (OHIF / ORTHANC BRIDGE) -->
+  <!-- MODAL: VOLUMETRIC CBCT MULTI-PLANAR RECONSTRUCTION (MPR) WORKSTATION -->
   <div class="mmcr-modal" id="dicom-modal" hidden>
     <div class="modal-backdrop" data-close-modal="dicom-modal"></div>
-    <div class="modal-panel modal-xl">
-      <div class="modal-header">
+    <div class="modal-panel modal-cbct-ws" id="dicom-modal-panel">
+      <div class="modal-header cbct-modal-header">
         <div>
-          <span class="modal-eyebrow">OHIF / ORTHANC DICOMWEB BRIDGE DEMO • VOLUMETRIC CBCT</span>
-          <h3 id="dicom-modal-title">CBCT Multi-Planar Reconstruction (Axial / Coronal / Sagittal)</h3>
+          <span class="modal-eyebrow">VOLUMETRIC CBCT MPR WORKSTATION • AXIAL • CORONAL • SAGITTAL • CURVED OPG</span>
+          <h3 id="dicom-modal-title">CBCT Multi-Planar Reconstruction (Axial / Coronal / Sagittal / OPG)</h3>
         </div>
-        <button type="button" class="modal-close" data-close-modal="dicom-modal">✕</button>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button type="button" class="chip-sm" id="btn-dicom-ws-fs" title="Toàn màn hình (F)">⛶ Toàn màn hình</button>
+          <button type="button" class="modal-close" data-close-modal="dicom-modal">✕</button>
+        </div>
       </div>
-      <div class="modal-body" id="dicom-modal-body"></div>
+      <div class="modal-body cbct-modal-body" id="dicom-modal-body"></div>
     </div>
   </div>
 

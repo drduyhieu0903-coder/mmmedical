@@ -8,5 +8,7 @@ node_modules/
 *.log
 bin/
 *.zip
+*.rar
+ctcb sample*
 .DS_Store
 Thumbs.db

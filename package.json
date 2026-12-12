@@ -5,7 +5,7 @@
   "scripts": {
     "start": "node server.js",
     "build": "node scripts/build-vercel.js",
-    "check": "node --check server.js && node --check api/index.js && node --check scripts/build-vercel.js && node --check app.js && node --check viewer-3d.js"
+    "check": "node --check server.js && node --check api/index.js && node --check scripts/build-vercel.js && node --check app.js && node --check ipad.js && node --check cbct-mpr-viewer.js && node --check viewer-3d.js"
   },
   "engines": {
     "node": ">=18.0.0"

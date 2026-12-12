@@ -1,0 +1,76 @@
+{
+  "schema": "mmcr-cbct-volume-v1",
+  "studyId": "MMCR-CBCT-NNT-01",
+  "title": "CBCT Hàm Mặt Thực Tế (0.3→0.68mm Isotropic • 618 Slices)",
+  "scanner": "NNT HYBPLUS Dental CBCT (De-identified)",
+  "dims": [
+    244,
+    246,
+    275
+  ],
+  "spacingMm": [
+    0.675,
+    0.675,
+    0.675
+  ],
+  "sourceDims": [
+    549,
+    555,
+    618
+  ],
+  "sourceSpacingMm": [
+    0.3,
+    0.3,
+    0.3
+  ],
+  "fovMm": [
+    164.7,
+    166.1,
+    185.6
+  ],
+  "orientation": "LPS",
+  "encoding": "int16_planar_gzip",
+  "huMin": -1000,
+  "huMax": 3504,
+  "defaultCenter": [
+    0.4757,
+    0.54,
+    0.3455
+  ],
+  "defaultWindow": {
+    "wl": 550,
+    "ww": 2300
+  },
+  "archCurve": [
+    [
+      0.16,
+      0.5712
+    ],
+    [
+      0.2631,
+      0.3603
+    ],
+    [
+      0.3662,
+      0.2315
+    ],
+    [
+      0.4693,
+      0.1848
+    ],
+    [
+      0.5725,
+      0.2315
+    ],
+    [
+      0.6756,
+      0.3603
+    ],
+    [
+      0.7787,
+      0.5712
+    ]
+  ],
+  "opgPreviewUrl": "./assets/demo_cbct/cbct_sample_opg.png",
+  "scoutPreviewUrl": "./assets/demo_cbct/cbct_sample_scout_lat.png"
+}
