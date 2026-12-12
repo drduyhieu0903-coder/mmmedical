@@ -11,6 +11,8 @@ const DEFAULT_VOL_URL = './assets/demo_cbct/cbct_sample_vol.vxl';
 const LUT_MIN_HU = -1500;
 const LUT_MAX_HU = 4500;
 const LUT_LEN = LUT_MAX_HU - LUT_MIN_HU + 1;
+const PANO_Z_MIN = 0.02;
+const PANO_Z_MAX = 0.88;
 
 export const CBCT_PRESETS = [
   { id: 'bone', label: 'Xương chuẩn', wl: 550, ww: 2300, mode: 'mpr', slabMm: 0.7, sharpen: false },
@@ -405,16 +407,18 @@ function autoFitArchAndCenter(vol, nx, ny, nz, sp) {
     }
   }
   const archCurve = [
-    [0.21, 0.48],
-    [0.29, 0.33],
-    [0.39, 0.23],
-    [0.50, 0.19],
-    [0.61, 0.23],
-    [0.71, 0.33],
-    [0.79, 0.48]
+    [0.140, 0.710],
+    [0.188, 0.605],
+    [0.258, 0.485],
+    [0.335, 0.335],
+    [0.478, 0.192],
+    [0.618, 0.335],
+    [0.682, 0.485],
+    [0.748, 0.605],
+    [0.796, 0.710]
   ];
   return {
-    center: [0.5, 0.44, Number((bestZ / Math.max(1, nz)).toFixed(4))],
+    center: [0.478, 0.195, Number((bestZ / Math.max(1, nz)).toFixed(4))],
     archCurve
   };
 }
@@ -625,6 +629,48 @@ function sampleArchSpline(ctrlPts, nx, ny, numSamples = 260) {
   return { samples: out, totalLen };
 }
 
+function computeFocalTroughOffsets(samples, halfThickVox) {
+  const n = samples.length;
+  const outer = new Array(n);
+  const inner = new Array(n);
+
+  for (let i = 0; i < n; i++) {
+    const p = samples[i];
+    outer[i] = { x: p.x + p.nx * halfThickVox, y: p.y + p.ny * halfThickVox };
+    inner[i] = { x: p.x - p.nx * halfThickVox, y: p.y - p.ny * halfThickVox };
+  }
+
+  // Clamp self-intersections on tight anterior concave side + 2-pass smoothing
+  const minDist = halfThickVox * 0.85;
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j += 3) {
+      if (Math.abs(j - i) < 16) continue;
+      const dx = inner[i].x - samples[j].x;
+      const dy = inner[i].y - samples[j].y;
+      if (dx * dx + dy * dy < minDist * minDist) {
+        // Pull halfway back toward centerline normal to prevent loop bow-ties
+        inner[i].x = samples[i].x - samples[i].nx * (halfThickVox * 0.55);
+        inner[i].y = samples[i].y - samples[i].ny * (halfThickVox * 0.55);
+        break;
+      }
+    }
+  }
+
+  const smoothPass = (arr) => {
+    const tmp = arr.map((pt) => ({ ...pt }));
+    for (let i = 2; i < n - 2; i++) {
+      tmp[i].x = (arr[i - 2].x + 2 * arr[i - 1].x + 3 * arr[i].x + 2 * arr[i + 1].x + arr[i + 2].x) / 9;
+      tmp[i].y = (arr[i - 2].y + 2 * arr[i - 1].y + 3 * arr[i].y + 2 * arr[i + 1].y + arr[i + 2].y) / 9;
+    }
+    return tmp;
+  };
+
+  return {
+    outer: smoothPass(outer),
+    inner: smoothPass(smoothPass(inner))
+  };
+}
+
 /* ==================== WORKSTATION CLASS ==================== */
 export class CBCTMprWorkstation {
   constructor(rootEl, options = {}) {
@@ -647,12 +693,14 @@ export class CBCTMprWorkstation {
       ww: 2300,
       slabMode: 'mpr', // 'mpr' | 'avg' | 'mip' | 'minip'
       slabMm: 0.7,
-      panoThicknessMm: 14,
+      panoThicknessMm: 18,
       invert: false,
       sharpen: false,
       showCrosshairs: true,
       showArch: true,
       autoArchAngle: true,
+      drawingNewArch: false,
+      draftArchPts: [],
       tool: 'crosshair', // 'crosshair' | 'scroll' | 'wl' | 'panzoom' | 'ruler' | 'angle' | 'nerve' | 'arch'
       layout: 'quad', // 'quad' | 'tri' | 'pano-top'
       soloPane: null,
@@ -660,13 +708,15 @@ export class CBCTMprWorkstation {
       advOpen: false,
       presetId: 'bone',
       archCurve: [
-        [0.20, 0.46],
-        [0.29, 0.31],
-        [0.39, 0.22],
-        [0.48, 0.19],
-        [0.57, 0.22],
-        [0.66, 0.31],
-        [0.76, 0.46]
+        [0.140, 0.710],
+        [0.188, 0.605],
+        [0.258, 0.485],
+        [0.335, 0.335],
+        [0.478, 0.192],
+        [0.618, 0.335],
+        [0.682, 0.485],
+        [0.748, 0.605],
+        [0.796, 0.710]
       ],
       panes: {
         axial: { zoom: 1.08, panX: 0, panY: 0 },
@@ -686,6 +736,7 @@ export class CBCTMprWorkstation {
     this.isInteracting = false;
     this.rafPending = false;
     this.viewGeometry = {}; // per-plane transform box for exact pointer <-> volume mapping
+    this.hoveredArchNode = -1;
     this.disposed = false;
 
     this.buildDOM();
@@ -778,6 +829,7 @@ export class CBCTMprWorkstation {
             <button type="button" class="cbct-chip active" data-cbct-layout="quad" title="4 khung chuẩn">2×2</button>
             <button type="button" class="cbct-chip" data-cbct-layout="tri" title="3 mặt phẳng MPR">3M</button>
             <button type="button" class="cbct-chip" data-cbct-layout="pano-top" title="OPG phóng rộng">OPG</button>
+            <button type="button" class="cbct-btn" id="${uid}-draw-arch" title="Vẽ mới đường cung hàm OPG nhiều điểm trên mặt cắt Axial">〰 Vẽ cung</button>
             <button type="button" class="cbct-btn" id="${uid}-adv-toggle" title="Mở thanh tinh chỉnh WL/WW, Slab, Cung OPG, Cine">⚙ Tinh chỉnh</button>
             <button type="button" class="cbct-btn" id="${uid}-export-png" title="Lưu ảnh 4 mặt cắt PNG">📷 PNG</button>
             <button type="button" class="cbct-btn cbct-btn-accent" id="${uid}-open-dicom" title="Nạp chuỗi .DCM hoặc file .ZIP DICOM từ máy">📂 DICOM</button>
@@ -821,8 +873,10 @@ export class CBCTMprWorkstation {
               <span>OPG:</span>
               <select id="${uid}-pano-mm">
                 <option value="4">4 mm</option>
-                <option value="14" selected>14 mm</option>
-                <option value="22">22 mm</option>
+                <option value="10">10 mm</option>
+                <option value="18" selected>18 mm</option>
+                <option value="26">26 mm</option>
+                <option value="34">34 mm</option>
               </select>
             </label>
             <label class="cbct-inline-ctl" title="Xoay trục theo cung răng">
@@ -830,7 +884,7 @@ export class CBCTMprWorkstation {
               <input type="range" id="${uid}-theta" min="-90" max="90" step="1" value="0" style="width:68px;" />
               <span class="mono" id="${uid}-theta-val" style="min-width:30px;">0°</span>
             </label>
-            <button type="button" class="cbct-chip" data-cbct-tool="arch" title="Chỉnh đường cong cung răng OPG trên Axial">〰 Cung OPG</button>
+            <button type="button" class="cbct-chip" id="${uid}-reset-arch" title="Khôi phục đường cung OPG chuẩn lồi cầu–lồi cầu">↺ Cung chuẩn</button>
             <button type="button" class="cbct-chip" id="${uid}-cine" title="Tự động chạy lát cắt">▶ Cine</button>
             <button type="button" class="cbct-chip active" id="${uid}-cross-toggle" title="Hiện/Ẩn tâm trục">┼ Trục</button>
             <button type="button" class="cbct-chip active" id="${uid}-auto-arch" title="Khi chạm trên OPG tự xoay mặt cắt vuông góc cung răng">⟂ Theo cung</button>
@@ -950,20 +1004,26 @@ export class CBCTMprWorkstation {
     return a + (b - a) * ty;
   }
 
-  rebuildPanoCache() {
+  rebuildPanoCache(fastPreview = false) {
     if (!this.volume) return;
     const { nx, ny, nz, meta } = this.volume;
     const sp = meta.spacingMm || [0.675, 0.675, 0.675];
-    const panoW = 280;
-    const panoH = nz;
+    const panoW = 420;
+    const zMinVox = Math.max(0, Math.floor(PANO_Z_MIN * (nz - 1)));
+    const zMaxVox = Math.min(nz - 1, Math.ceil(PANO_Z_MAX * (nz - 1)));
+    const panoH = Math.max(16, zMaxVox - zMinVox + 1);
     const { samples, totalLen } = sampleArchSpline(this.state.archCurve, nx, ny, panoW);
     const huBuf = new Int16Array(panoW * panoH);
 
-    const halfThickVox = Math.max(1, (this.state.panoThicknessMm * 0.5) / ((sp[0] + sp[1]) * 0.5));
-    const stepCount = Math.max(3, Math.min(25, Math.round(halfThickVox * 2)));
+    const avgXySp = (sp[0] + sp[1]) * 0.5;
+    const halfThickVox = Math.max(1, (this.state.panoThicknessMm * 0.5) / avgXySp);
+    const stepCount = fastPreview
+      ? 7
+      : Math.max(5, Math.min(27, Math.round(halfThickVox * 2)));
 
-    for (let z = 0; z < panoH; z++) {
-      const zBase = (panoH - 1 - z) * panoW; // Top row = nz-1 (Superior)
+    for (let row = 0; row < panoH; row++) {
+      const zVox = zMaxVox - row;
+      const zBase = row * panoW;
       for (let col = 0; col < panoW; col++) {
         const pt = samples[col];
         let maxHu = -1000;
@@ -974,24 +1034,29 @@ export class CBCTMprWorkstation {
           const sx = pt.x + pt.nx * offset;
           const sy = pt.y + pt.ny * offset;
           if (sx < 0 || sx >= nx - 1 || sy < 0 || sy >= ny - 1) continue;
-          const v = this.sampleVoxelBilinearXY(sx, sy, z);
+          const v = this.sampleVoxelBilinearXY(sx, sy, zVox);
           if (v > maxHu) maxHu = v;
           sumHu += v;
           cnt++;
         }
-        // Standard dental OPG composite: blends bone MIP + attenuation average for clear roots + trabeculae
         const avgHu = cnt ? sumHu / cnt : -1000;
-        const composite = Math.round(0.45 * maxHu + 0.55 * avgHu);
+        const composite = Math.round(0.42 * maxHu + 0.58 * avgHu);
         huBuf[zBase + col] = clamp(composite, LUT_MIN_HU, LUT_MAX_HU);
       }
     }
 
+    const troughs = computeFocalTroughOffsets(samples, halfThickVox);
     this.panoCache = {
       width: panoW,
       height: panoH,
+      zMinVox,
+      zMaxVox,
       hu: huBuf,
       samples,
-      totalLen
+      totalLen,
+      halfThickVox,
+      outerTrough: troughs.outer,
+      innerTrough: troughs.inner
     };
   }
 
@@ -1206,8 +1271,9 @@ export class CBCTMprWorkstation {
       const span = Math.max(nx, ny);
       return { imgW: span, imgH: nz, physW: span * sp[1], physH: nz * sp[2] };
     }
-    const lenMm = (this.panoCache?.totalLen || nx * 1.15) * sp[0];
-    return { imgW: 280, imgH: nz, physW: lenMm, physH: nz * sp[2] };
+    const lenMm = (this.panoCache?.totalLen || nx * 1.35) * sp[0];
+    const panoH = this.panoCache?.height || Math.max(16, Math.round((PANO_Z_MAX - PANO_Z_MIN) * nz));
+    return { imgW: 420, imgH: panoH, physW: lenMm, physH: panoH * sp[2] };
   }
 
   drawPane(plane) {
@@ -1322,9 +1388,11 @@ export class CBCTMprWorkstation {
       };
     }
     const match = this.findClosestArchSample(vx, vy);
+    const zMinVox = this.panoCache?.zMinVox ?? 0;
+    const zMaxVox = this.panoCache?.zMaxVox ?? (nz - 1);
     return {
       u: match.frac,
-      v: clamp(1 - vz / Math.max(1, nz - 1), 0, 1),
+      v: clamp((zMaxVox - vz) / Math.max(1, zMaxVox - zMinVox), 0, 1),
       distVox: match.dist
     };
   }
@@ -1339,35 +1407,93 @@ export class CBCTMprWorkstation {
     const cosT = Math.cos(rad);
     const sinT = Math.sin(rad);
 
-    // 1. Dental Arch Curve on Axial view
-    if (plane === 'axial' && (this.state.showArch || this.state.tool === 'arch') && this.panoCache) {
+    // 1. NNT-Style Dental Arch Curve, Twin Orange Focal-Trough Corridor & Draggable Square Nodes on Axial
+    if (plane === 'axial' && (this.state.showArch || this.state.drawingNewArch) && this.panoCache) {
       ctx.save();
-      ctx.strokeStyle = this.state.tool === 'arch' ? 'rgba(232, 121, 249, 0.92)' : 'rgba(192, 132, 252, 0.58)';
-      ctx.lineWidth = this.state.tool === 'arch' ? 2 : 1.4;
-      ctx.setLineDash([5, 4]);
-      ctx.beginPath();
-      this.panoCache.samples.forEach((pt, idx) => {
-        const sx = geom.drawX + (pt.x / Math.max(1, nx - 1)) * geom.drawW;
-        const sy = geom.drawY + (pt.y / Math.max(1, ny - 1)) * geom.drawH;
-        if (idx === 0) ctx.moveTo(sx, sy);
-        else ctx.lineTo(sx, sy);
-      });
-      ctx.stroke();
-      ctx.setLineDash([]);
+      const samples = this.panoCache.samples;
+      const drawPoly = (pts, stroke, lw, dash = []) => {
+        if (!pts || pts.length < 2) return;
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = lw;
+        ctx.setLineDash(dash);
+        ctx.beginPath();
+        pts.forEach((pt, idx) => {
+          const sx = geom.drawX + (pt.x / Math.max(1, nx - 1)) * geom.drawW;
+          const sy = geom.drawY + (pt.y / Math.max(1, ny - 1)) * geom.drawH;
+          if (idx === 0) ctx.moveTo(sx, sy);
+          else ctx.lineTo(sx, sy);
+        });
+        ctx.stroke();
+        ctx.setLineDash([]);
+      };
 
-      // Draw draggable arch handles when Arch tool active
-      if (this.state.tool === 'arch') {
-        for (const [ax, ay] of this.state.archCurve) {
-          const hs = this.normToScreen('axial', ax, ay, geom);
-          ctx.fillStyle = '#e879f9';
-          ctx.strokeStyle = '#020617';
-          ctx.lineWidth = 1.5;
-          ctx.beginPath();
-          ctx.arc(hs.sx, hs.sy, 5.2, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-        }
+      // Outer & inner focal-trough boundaries (± panoThicknessMm / 2)
+      drawPoly(this.panoCache.outerTrough, 'rgba(245, 158, 11, 0.80)', 1.2);
+      drawPoly(this.panoCache.innerTrough, 'rgba(245, 158, 11, 0.72)', 1.2);
+
+      // End-caps + thickness drag diamonds at the two posterior ends
+      for (const endIdx of [0, samples.length - 1]) {
+        const oPt = this.panoCache.outerTrough[endIdx];
+        const iPt = this.panoCache.innerTrough[endIdx];
+        if (!oPt || !iPt) continue;
+        const ox = geom.drawX + (oPt.x / Math.max(1, nx - 1)) * geom.drawW;
+        const oy = geom.drawY + (oPt.y / Math.max(1, ny - 1)) * geom.drawH;
+        const ix = geom.drawX + (iPt.x / Math.max(1, nx - 1)) * geom.drawW;
+        const iy = geom.drawY + (iPt.y / Math.max(1, ny - 1)) * geom.drawH;
+        ctx.strokeStyle = 'rgba(245, 158, 11, 0.55)';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(ix, iy); ctx.lineTo(ox, oy); ctx.stroke();
+        // Diamond thickness handle on outer boundary end
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath();
+        ctx.moveTo(ox, oy - 4); ctx.lineTo(ox + 4, oy);
+        ctx.lineTo(ox, oy + 4); ctx.lineTo(ox - 4, oy);
+        ctx.closePath();
+        ctx.fill();
       }
+
+      // Bright green centerline spline
+      drawPoly(samples, '#22c55e', 1.9);
+
+      // Red perpendicular cross-section tick synced with Panoramic vertical cursor
+      const match = this.findClosestArchSample(cxVox, cyVox);
+      const mPt = samples[match.col];
+      if (mPt) {
+        const halfT = this.panoCache.halfThickVox || 12;
+        const x1 = geom.drawX + ((mPt.x - mPt.nx * halfT) / Math.max(1, nx - 1)) * geom.drawW;
+        const y1 = geom.drawY + ((mPt.y - mPt.ny * halfT) / Math.max(1, ny - 1)) * geom.drawH;
+        const x2 = geom.drawX + ((mPt.x + mPt.nx * halfT) / Math.max(1, nx - 1)) * geom.drawW;
+        const y2 = geom.drawY + ((mPt.y + mPt.ny * halfT) / Math.max(1, ny - 1)) * geom.drawH;
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 2.0;
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      }
+
+      // Always-visible draggable orange square control nodes
+      const ptsToDraw = this.state.drawingNewArch ? this.state.draftArchPts : this.state.archCurve;
+      if (this.state.drawingNewArch && ptsToDraw.length >= 2) {
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ptsToDraw.forEach(([ax, ay], i) => {
+          const hp = this.normToScreen('axial', ax, ay, geom);
+          if (i === 0) ctx.moveTo(hp.sx, hp.sy);
+          else ctx.lineTo(hp.sx, hp.sy);
+        });
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      ptsToDraw.forEach(([ax, ay], idx) => {
+        const hs = this.normToScreen('axial', ax, ay, geom);
+        const isHot = idx === this.hoveredArchNode || (this.dragState?.mode === 'arch' && this.dragState.archIdx === idx);
+        const size = isHot ? 9 : 7;
+        ctx.fillStyle = isHot ? '#fbbf24' : '#f59e0b';
+        ctx.strokeStyle = isHot ? '#ffffff' : '#020617';
+        ctx.lineWidth = 1.4;
+        ctx.fillRect(hs.sx - size * 0.5, hs.sy - size * 0.5, size, size);
+        ctx.strokeRect(hs.sx - size * 0.5, hs.sy - size * 0.5, size, size);
+      });
       ctx.restore();
     }
 
@@ -1430,15 +1556,24 @@ export class CBCTMprWorkstation {
         // Coronal line (Green)
         ctx.strokeStyle = 'rgba(34, 197, 94, 0.86)';
         ctx.beginPath(); ctx.moveTo(xMid, 0); ctx.lineTo(xMid, geom.cssH); ctx.stroke();
-      } else if (plane === 'pano') {
+      } else if (plane === 'pano' && this.panoCache) {
         const match = this.findClosestArchSample(cxVox, cyVox);
+        const zMinVox = this.panoCache.zMinVox;
+        const zMaxVox = this.panoCache.zMaxVox;
         const xP = geom.drawX + match.frac * geom.drawW;
-        const yZ = geom.drawY + (1 - this.state.cz) * geom.drawH;
-        ctx.strokeStyle = 'rgba(56, 189, 248, 0.82)';
+        const yZ = geom.drawY + clamp((zMaxVox - czVox) / Math.max(1, zMaxVox - zMinVox), 0, 1) * geom.drawH;
+        ctx.strokeStyle = 'rgba(34, 197, 94, 0.85)';
         ctx.lineWidth = 1.25;
         ctx.beginPath(); ctx.moveTo(0, yZ); ctx.lineTo(geom.cssW, yZ); ctx.stroke();
-        ctx.strokeStyle = 'rgba(167, 139, 250, 0.9)';
+        ctx.strokeStyle = 'rgba(239, 68, 68, 0.92)';
+        ctx.lineWidth = 1.4;
         ctx.beginPath(); ctx.moveTo(xP, 0); ctx.lineTo(xP, geom.cssH); ctx.stroke();
+
+        const arcOffsetMm = ((this.panoCache.samples[match.col]?.s || 0) - this.panoCache.totalLen * 0.5) * sp[0];
+        ctx.font = '700 11px JetBrains Mono, monospace';
+        ctx.fillStyle = '#ef4444';
+        ctx.textAlign = 'left';
+        ctx.fillText(`${arcOffsetMm.toFixed(1)} mm`, Math.min(geom.cssW - 60, xP + 5), 14);
       }
       ctx.restore();
     }
@@ -1601,7 +1736,7 @@ export class CBCTMprWorkstation {
       if (slider && document.activeElement !== slider) slider.value = String(this.state.cx);
     } else if (plane === 'pano') {
       if (lbl) lbl.textContent = `Dày lớp ${this.state.panoThicknessMm} mm • Đường cung ${Math.round((this.panoCache?.totalLen || 0) * sp[0])} mm`;
-      if (slider && document.activeElement !== slider) slider.value = String(clamp((this.state.panoThicknessMm - 2) / 28, 0, 1));
+      if (slider && document.activeElement !== slider) slider.value = String(clamp((this.state.panoThicknessMm - 2) / 34, 0, 1));
     }
   }
 
@@ -1649,9 +1784,12 @@ export class CBCTMprWorkstation {
       const samples = this.panoCache.samples;
       const idx = clamp(Math.round(normU * (samples.length - 1)), 0, samples.length - 1);
       const pt = samples[idx];
+      const zMinVox = this.panoCache.zMinVox;
+      const zMaxVox = this.panoCache.zMaxVox;
+      const zVox = clamp(zMaxVox - normV * (zMaxVox - zMinVox), 0, nz - 1);
       this.state.cx = clamp(pt.x / Math.max(1, nx - 1), 0, 1);
       this.state.cy = clamp(pt.y / Math.max(1, ny - 1), 0, 1);
-      this.state.cz = clamp(1 - normV, 0, 1);
+      this.state.cz = clamp(zVox / Math.max(1, nz - 1), 0, 1);
       if (this.state.autoArchAngle) {
         // Orient coronal/sagittal perpendicular/tangent to arch at this tooth position
         const deg = clamp(Math.round((Math.atan2(pt.ty, pt.tx) * 180) / Math.PI), -90, 90);
@@ -1692,7 +1830,7 @@ export class CBCTMprWorkstation {
       const idx = clamp(Math.round(u * (samples.length - 1)), 0, samples.length - 1);
       vx = samples[idx].x;
       vy = samples[idx].y;
-      vz = (1 - v) * (nz - 1);
+      vz = clamp(this.panoCache.zMaxVox - v * (this.panoCache.zMaxVox - this.panoCache.zMinVox), 0, nz - 1);
     }
 
     const hu = this.sampleVoxel(vx, vy, vz);
@@ -1731,7 +1869,7 @@ export class CBCTMprWorkstation {
     else if (plane === 'coronal') this.state.cy = clamp(this.state.cy + deltaSlices / ny, 0, 1);
     else if (plane === 'sagittal') this.state.cx = clamp(this.state.cx + deltaSlices / nx, 0, 1);
     else if (plane === 'pano') {
-      this.state.panoThicknessMm = clamp(this.state.panoThicknessMm + deltaSlices * 2, 2, 30);
+      this.state.panoThicknessMm = clamp(this.state.panoThicknessMm + deltaSlices * 2, 2, 36);
       const pSel = document.getElementById(`${this.uid}-pano-mm`);
       if (pSel) pSel.value = String(this.state.panoThicknessMm);
       this.rebuildPanoCache();
@@ -1774,10 +1912,129 @@ export class CBCTMprWorkstation {
     this.state.thetaDeg = 0;
     this.state.invert = false;
     this.state.soloPane = null;
-    this.state.panoThicknessMm = 14;
+    this.state.drawingNewArch = false;
+    this.state.draftArchPts = [];
+    this.state.panoThicknessMm = 18;
     this.resetPanZoom();
     this.applyPreset('bone');
     this.rebuildPanoCache();
+    this.syncControlsUI();
+    this.scheduleRender();
+  }
+
+  resetDefaultArchOnly() {
+    const m = this.volume?.meta || {};
+    if (Array.isArray(m.archCurve) && m.archCurve.length >= 3) {
+      this.state.archCurve = m.archCurve.map((p) => [p[0], p[1]]);
+    } else {
+      this.state.archCurve = [
+        [0.140, 0.710], [0.188, 0.605], [0.258, 0.485], [0.335, 0.335],
+        [0.478, 0.192], [0.618, 0.335], [0.682, 0.485], [0.748, 0.605], [0.796, 0.710]
+      ];
+    }
+    this.state.drawingNewArch = false;
+    this.state.draftArchPts = [];
+    this.state.panoThicknessMm = 18;
+    this.rebuildPanoCache(false);
+    this.syncControlsUI();
+    this.scheduleRender();
+  }
+
+  hitTestAxialArch(sx, sy) {
+    const geom = this.viewGeometry.axial;
+    if (!geom || !this.volume) return null;
+    const { nx, ny } = this.volume;
+
+    // 1. Control square nodes (highest hit priority)
+    let bestIdx = -1;
+    let bestDist = 14;
+    this.state.archCurve.forEach(([ax, ay], idx) => {
+      const hp = this.normToScreen('axial', ax, ay, geom);
+      const d = Math.hypot(hp.sx - sx, hp.sy - sy);
+      if (d < bestDist) {
+        bestDist = d;
+        bestIdx = idx;
+      }
+    });
+    if (bestIdx !== -1) return { kind: 'node', index: bestIdx };
+
+    if (!this.panoCache) return null;
+    const samples = this.panoCache.samples;
+
+    // 2. End thickness diamonds
+    for (const endIdx of [0, samples.length - 1]) {
+      const oPt = this.panoCache.outerTrough[endIdx];
+      if (!oPt) continue;
+      const ox = geom.drawX + (oPt.x / Math.max(1, nx - 1)) * geom.drawW;
+      const oy = geom.drawY + (oPt.y / Math.max(1, ny - 1)) * geom.drawH;
+      if (Math.hypot(sx - ox, sy - oy) <= 12) {
+        return { kind: 'trough', isHandle: true };
+      }
+    }
+
+    // 3. Green centerline spline (for inserting new point on dblclick)
+    let minLineD = 9;
+    let bestS = -1;
+    for (let i = 0; i < samples.length; i += 2) {
+      const lx = geom.drawX + (samples[i].x / Math.max(1, nx - 1)) * geom.drawW;
+      const ly = geom.drawY + (samples[i].y / Math.max(1, ny - 1)) * geom.drawH;
+      const d = Math.hypot(sx - lx, sy - ly);
+      if (d < minLineD) {
+        minLineD = d;
+        bestS = i;
+      }
+    }
+    if (bestS !== -1) {
+      const { u, v } = this.screenToNorm('axial', sx, sy);
+      return { kind: 'centerline', sampleIdx: bestS, u, v };
+    }
+
+    // 4. Outer / inner focal-trough orange boundaries
+    for (const arr of [this.panoCache.outerTrough, this.panoCache.innerTrough]) {
+      for (let i = 0; i < arr.length; i += 4) {
+        const tx = geom.drawX + (arr[i].x / Math.max(1, nx - 1)) * geom.drawW;
+        const ty = geom.drawY + (arr[i].y / Math.max(1, ny - 1)) * geom.drawH;
+        if (Math.hypot(sx - tx, sy - ty) <= 8) {
+          return { kind: 'trough', isHandle: false };
+        }
+      }
+    }
+    return null;
+  }
+
+  insertArchPointAt(u, v) {
+    if (this.state.archCurve.length >= 17) return false;
+    const pts = this.state.archCurve;
+    let bestSeg = 0;
+    let bestDist = Infinity;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const ax = pts[i][0], ay = pts[i][1];
+      const bx = pts[i + 1][0], by = pts[i + 1][1];
+      const abx = bx - ax, aby = by - ay;
+      const ab2 = abx * abx + aby * aby || 1e-6;
+      const t = clamp(((u - ax) * abx + (v - ay) * aby) / ab2, 0, 1);
+      const px = ax + abx * t;
+      const py = ay + aby * t;
+      const d = Math.hypot(u - px, v - py);
+      if (d < bestDist) {
+        bestDist = d;
+        bestSeg = i + 1;
+      }
+    }
+    this.state.archCurve.splice(bestSeg, 0, [Number(clamp(u, 0.04, 0.96).toFixed(4)), Number(clamp(v, 0.04, 0.96).toFixed(4))]);
+    this.rebuildPanoCache(false);
+    this.scheduleRender();
+    return true;
+  }
+
+  finishDrawingNewArch() {
+    if (!this.state.drawingNewArch) return;
+    if (this.state.draftArchPts.length >= 3) {
+      this.state.archCurve = this.state.draftArchPts.map((p) => [p[0], p[1]]);
+      this.rebuildPanoCache(false);
+    }
+    this.state.drawingNewArch = false;
+    this.state.draftArchPts = [];
     this.syncControlsUI();
     this.scheduleRender();
   }
@@ -1895,6 +2152,14 @@ export class CBCTMprWorkstation {
     if (advBar) advBar.hidden = !this.state.advOpen;
     if (advBtn) advBtn.classList.toggle('active', this.state.advOpen);
 
+    const drawBtn = document.getElementById(`${uid}-draw-arch`);
+    if (drawBtn) {
+      drawBtn.classList.toggle('active', this.state.drawingNewArch);
+      drawBtn.textContent = this.state.drawingNewArch
+        ? `✓ Xong cung (${this.state.draftArchPts.length})`
+        : '〰 Vẽ cung';
+    }
+
     if (this.volume?.meta) {
       const m = this.volume.meta;
       setTxt(`${uid}-study-badge`, `${m.dims?.join('×')} • ${m.spacingMm?.[0]}mm • FOV ${m.fovMm?.[0]}mm`);
@@ -1965,6 +2230,17 @@ export class CBCTMprWorkstation {
       }
     });
 
+    document.getElementById(`${uid}-draw-arch`)?.addEventListener('click', () => {
+      if (this.state.drawingNewArch) {
+        this.finishDrawingNewArch();
+      } else {
+        this.state.drawingNewArch = true;
+        this.state.draftArchPts = [];
+        this.syncControlsUI();
+        this.scheduleRender();
+      }
+    });
+    document.getElementById(`${uid}-reset-arch`)?.addEventListener('click', () => this.resetDefaultArchOnly());
     document.getElementById(`${uid}-adv-toggle`)?.addEventListener('click', () => {
       this.state.advOpen = !this.state.advOpen;
       this.syncControlsUI();
@@ -2055,8 +2331,8 @@ export class CBCTMprWorkstation {
         else if (plane === 'coronal') this.state.cy = val;
         else if (plane === 'sagittal') this.state.cx = val;
         else if (plane === 'pano') {
-          this.state.panoThicknessMm = Math.round(2 + val * 28);
-          this.rebuildPanoCache();
+          this.state.panoThicknessMm = Math.round(2 + val * 34);
+          this.rebuildPanoCache(false);
         }
         this.scheduleRender();
       });
@@ -2078,7 +2354,20 @@ export class CBCTMprWorkstation {
 
       canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
-      canvas.addEventListener('dblclick', () => {
+      canvas.addEventListener('dblclick', (e) => {
+        if (plane === 'axial') {
+          if (this.state.drawingNewArch) {
+            this.finishDrawingNewArch();
+            return;
+          }
+          const rect = canvas.getBoundingClientRect();
+          const hit = this.hitTestAxialArch(e.clientX - rect.left, e.clientY - rect.top);
+          if (hit?.kind === 'centerline') {
+            this.insertArchPointAt(hit.u, hit.v);
+            return;
+          }
+          if (hit?.kind === 'node') return;
+        }
         this.state.soloPane = this.state.soloPane === plane ? null : plane;
         this.syncControlsUI();
         setTimeout(() => this.scheduleRender(), 30);
@@ -2103,8 +2392,18 @@ export class CBCTMprWorkstation {
         const sy = e.clientY - rect.top;
         const { u, v } = this.screenToNorm(plane, sx, sy);
 
-        // Right-click drag or middle-click drag shortcuts (standard PACS workflow)
+        // Right-click: delete arch point on Axial if hit, else standard W/L drag
         if (e.button === 2) {
+          if (plane === 'axial' && this.state.showArch && !this.state.drawingNewArch) {
+            const hit = this.hitTestAxialArch(sx, sy);
+            if (hit?.kind === 'node' && this.state.archCurve.length > 3) {
+              this.state.archCurve.splice(hit.index, 1);
+              this.hoveredArchNode = -1;
+              this.rebuildPanoCache(false);
+              this.scheduleRender();
+              return;
+            }
+          }
           this.isInteracting = true;
           this.dragState = { plane, mode: 'wl', startX: sx, startY: sy, origWl: this.state.wl, origWw: this.state.ww };
           canvas.setPointerCapture(e.pointerId);
@@ -2115,6 +2414,18 @@ export class CBCTMprWorkstation {
           const pv = this.state.panes[plane];
           this.dragState = { plane, mode: 'pan', startX: sx, startY: sy, origPanX: pv.panX, origPanY: pv.panY };
           canvas.setPointerCapture(e.pointerId);
+          return;
+        }
+
+        // Custom draw-new-arch point placement on Axial
+        if (plane === 'axial' && this.state.drawingNewArch) {
+          this.state.draftArchPts.push([Number(clamp(u, 0.04, 0.96).toFixed(4)), Number(clamp(v, 0.04, 0.96).toFixed(4))]);
+          if (this.state.draftArchPts.length >= 3) {
+            this.state.archCurve = this.state.draftArchPts.map((p) => [p[0], p[1]]);
+            this.rebuildPanoCache(true);
+          }
+          this.syncControlsUI();
+          this.scheduleRender();
           return;
         }
 
@@ -2152,24 +2463,23 @@ export class CBCTMprWorkstation {
           return;
         }
 
-        if (tool === 'arch' && plane === 'axial') {
-          const geom = this.viewGeometry.axial;
-          let bestIdx = -1;
-          let bestDist = 20;
-          this.state.archCurve.forEach(([ax, ay], idx) => {
-            const hp = this.normToScreen('axial', ax, ay, geom);
-            const d = Math.hypot(hp.sx - sx, hp.sy - sy);
-            if (d < bestDist) {
-              bestDist = d;
-              bestIdx = idx;
-            }
-          });
-          if (bestIdx !== -1) {
+        // Direct Axial Arch node & focal-trough dragging (active in Crosshair & Arch modes)
+        if (plane === 'axial' && this.state.showArch && (tool === 'crosshair' || tool === 'arch')) {
+          const hit = this.hitTestAxialArch(sx, sy);
+          if (hit?.kind === 'node') {
             this.isInteracting = true;
-            this.dragState = { plane, mode: 'arch', archIdx: bestIdx };
+            this.dragState = { plane, mode: 'arch', archIdx: hit.index };
+            canvas.style.cursor = 'grabbing';
             canvas.setPointerCapture(e.pointerId);
+            return;
           }
-          return;
+          if (hit?.kind === 'trough' && (hit.isHandle || tool === 'arch' || e.shiftKey)) {
+            this.isInteracting = true;
+            this.dragState = { plane, mode: 'trough', startX: sx, origThick: this.state.panoThicknessMm };
+            canvas.style.cursor = 'ew-resize';
+            canvas.setPointerCapture(e.pointerId);
+            return;
+          }
         }
 
         // Crosshair / Rotate handle check on Axial
@@ -2210,6 +2520,16 @@ export class CBCTMprWorkstation {
         const sy = e.clientY - rect.top;
         this.updateCursorReadout(plane, sx, sy);
 
+        if (!this.dragState && plane === 'axial' && this.state.showArch) {
+          const hit = this.hitTestAxialArch(sx, sy);
+          const nextHover = hit?.kind === 'node' ? hit.index : -1;
+          canvas.style.cursor = hit?.kind === 'node' ? 'grab' : (hit?.kind === 'trough' && hit.isHandle ? 'ew-resize' : 'crosshair');
+          if (nextHover !== this.hoveredArchNode) {
+            this.hoveredArchNode = nextHover;
+            this.scheduleRender();
+          }
+        }
+
         if (!this.dragState || this.dragState.plane !== plane) return;
         const ds = this.dragState;
 
@@ -2226,8 +2546,14 @@ export class CBCTMprWorkstation {
           this.scheduleRender();
         } else if (ds.mode === 'arch') {
           const { u, v } = this.screenToNorm('axial', sx, sy);
-          this.state.archCurve[ds.archIdx] = [Number(clamp(u, 0.05, 0.95).toFixed(4)), Number(clamp(v, 0.05, 0.95).toFixed(4))];
-          this.rebuildPanoCache();
+          this.state.archCurve[ds.archIdx] = [Number(clamp(u, 0.04, 0.96).toFixed(4)), Number(clamp(v, 0.04, 0.96).toFixed(4))];
+          this.rebuildPanoCache(true);
+          this.scheduleRender();
+        } else if (ds.mode === 'trough') {
+          this.state.panoThicknessMm = clamp(Math.round(ds.origThick + (sx - ds.startX) * 0.2), 2, 36);
+          const pSel = document.getElementById(`${this.uid}-pano-mm`);
+          if (pSel) pSel.value = String(this.state.panoThicknessMm);
+          this.rebuildPanoCache(true);
           this.scheduleRender();
         } else if (ds.mode === 'scroll') {
           const dy = sy - ds.lastY;
@@ -2252,8 +2578,13 @@ export class CBCTMprWorkstation {
 
       const endDrag = () => {
         if (!this.dragState) return;
+        const finishedMode = this.dragState.mode;
         this.dragState = null;
         this.isInteracting = false;
+        canvas.style.cursor = 'crosshair';
+        if (finishedMode === 'arch' || finishedMode === 'trough') {
+          this.rebuildPanoCache(false);
+        }
         this.scheduleRender();
       };
       canvas.addEventListener('pointerup', endDrag);

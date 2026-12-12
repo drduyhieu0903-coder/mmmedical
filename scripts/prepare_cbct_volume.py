@@ -160,26 +160,26 @@ def compute_arch_and_center(vol_zyx: np.ndarray, sp: list):
     y_ant = float((int(ny * 0.14) + bone_ys[0]) / ny) if bone_ys.size else 0.25
     y_ant = float(np.clip(y_ant + 0.01, 0.18, 0.36))
 
-    # Find posterior molar / ramus arch extent in Y band [0.45..0.68]
-    y_post = float(np.clip(y_ant + 0.42, 0.48, 0.68))
-    post_row = mip_xy[int(ny * (y_post - 0.10)) : int(ny * (y_post + 0.06)), :]
-    cols_bone = np.where(np.max(post_row, axis=0) > 900)[0] if post_row.size else np.array([])
+    # Find posterior condyle/ramus arch extent in Y band [0.64..0.72]
+    y_post = float(np.clip(y_ant + 0.51, 0.66, 0.72))
+    post_row = mip_xy[int(ny * (y_post - 0.08)) : int(ny * (y_post + 0.05)), :]
+    cols_bone = np.where(np.max(post_row, axis=0) > 850)[0] if post_row.size else np.array([])
     if cols_bone.size > 10:
-        x_right = float(np.clip(np.percentile(cols_bone, 5) / nx, 0.16, 0.34))
-        x_left = float(np.clip(np.percentile(cols_bone, 95) / nx, 0.66, 0.84))
+        x_right = float(np.clip(np.percentile(cols_bone, 4) / nx, 0.12, 0.24))
+        x_left = float(np.clip(np.percentile(cols_bone, 96) / nx, 0.74, 0.86))
     else:
-        x_right, x_left = 0.24, 0.76
+        x_right, x_left = 0.14, 0.80
 
     dx = (x_left - x_right) * 0.5
     xm = (x_left + x_right) * 0.5
     dy = y_post - y_ant
     arch_pts = []
-    for u in np.linspace(-1.0, 1.0, 7):
+    for u in np.linspace(-1.0, 1.0, 9):
         px = xm + u * dx
-        py = y_ant + dy * (u * u) * 0.88 + 0.04 * abs(u) * dy
+        py = y_ant + dy * (u * u) * 0.86 + 0.06 * abs(u) * dy
         arch_pts.append([round(float(px), 4), round(float(py), 4)])
 
-    return [round(cx_norm, 4), round(float(np.clip(cy_norm, 0.24, 0.54)), 4), round(cz_norm, 4)], arch_pts
+    return [round(xm, 4), round(float(y_ant + 0.005), 4), round(cz_norm, 4)], arch_pts
 
 
 def main():
