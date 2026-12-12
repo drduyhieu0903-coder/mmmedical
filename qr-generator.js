@@ -499,7 +499,7 @@ export async function renderArtisticQRToDataURL(text, opts = {}) {
   const imgUrl = opts.customImageUrl || theme.imageUrl;
   const artImg = await loadQrArtImage(imgUrl);
 
-  const quiet = opts.quiet ?? 2.5;
+  const quiet = opts.quiet ?? 3;
   const qrPx = opts.sizePx ?? 640;
   const withCardFrame = Boolean(opts.withCardFrame);
   const canvasW = withCardFrame ? 760 : qrPx;
@@ -545,7 +545,7 @@ export async function renderArtisticQRToDataURL(text, opts = {}) {
   const gridY = oy + quiet * cell;
   const gridW = size * cell;
 
-  // 1. Background Medical Record Artwork (cover crop inside QR matrix)
+  // 1. Background Medical Record Artwork (softened over white base for high scan reliability)
   if (artImg) {
     ctx.save();
     drawRoundedRectPath(ctx, gridX, gridY, gridW, gridW, 10);
@@ -553,9 +553,11 @@ export async function renderArtisticQRToDataURL(text, opts = {}) {
     const scale = Math.max(gridW / artImg.width, gridW / artImg.height);
     const dw = artImg.width * scale;
     const dh = artImg.height * scale;
-    ctx.filter = 'contrast(1.08) saturate(1.15)';
+    ctx.globalAlpha = 0.44;
+    ctx.filter = 'contrast(1.12) saturate(1.18)';
     ctx.drawImage(artImg, gridX + (gridW - dw) * 0.5, gridY + (gridW - dh) * 0.5, dw, dh);
     ctx.filter = 'none';
+    ctx.globalAlpha = 1;
     if (theme.tint) {
       ctx.fillStyle = theme.tint;
       ctx.fillRect(gridX, gridY, gridW, gridW);
@@ -589,23 +591,23 @@ export async function renderArtisticQRToDataURL(text, opts = {}) {
   drawFinderEye(0, size - 7);
   drawFinderEye(size - 7, 0);
 
-  // 3. Data & Alignment Modules (luminance-preserving halftone micro-dots)
+  // 3. Data, Timing, Format & Alignment Modules (high-contrast centers for instant phone scanning)
   const isArt = Boolean(artImg);
-  const darkDot = isArt ? 0.58 : 0.88;
-  const lightDot = 0.52;
+  const darkDot = isArt ? 0.74 : 0.90;
+  const lightDot = 0.64;
 
   for (let r = 0; r < size; r++) {
     for (let c = 0; c < size; c++) {
       if (isInFinderZone(r, c, size)) continue;
       const dark = modules[r][c] === 1;
-      const isAlign = isInAlignmentZone(r, c, version);
+      const isStructural = isInAlignmentZone(r, c, version) || r === 6 || c === 6 || r === 8 || c === 8;
       const cx = gridX + (c + 0.5) * cell;
       const cy = gridY + (r + 0.5) * cell;
 
-      if (isAlign) {
-        const s = cell * (isArt ? 0.82 : 0.92);
-        ctx.fillStyle = dark ? theme.darkColor : 'rgba(255, 255, 255, 0.94)';
-        drawRoundedRectPath(ctx, cx - s * 0.5, cy - s * 0.5, s, s, s * 0.25);
+      if (isStructural) {
+        const s = cell * (isArt ? 0.88 : 0.94);
+        ctx.fillStyle = dark ? theme.darkColor : 'rgba(255, 255, 255, 0.95)';
+        drawRoundedRectPath(ctx, cx - s * 0.5, cy - s * 0.5, s, s, s * 0.24);
         ctx.fill();
         continue;
       }
@@ -613,37 +615,16 @@ export async function renderArtisticQRToDataURL(text, opts = {}) {
       if (dark) {
         const s = cell * darkDot;
         ctx.fillStyle = theme.darkColor;
-        drawRoundedRectPath(ctx, cx - s * 0.5, cy - s * 0.5, s, s, s * 0.36);
+        drawRoundedRectPath(ctx, cx - s * 0.5, cy - s * 0.5, s, s, s * 0.34);
         ctx.fill();
       } else if (isArt) {
         const s = cell * lightDot;
-        ctx.fillStyle = `rgba(255, 255, 255, ${theme.lightAlpha})`;
-        drawRoundedRectPath(ctx, cx - s * 0.5, cy - s * 0.5, s, s, s * 0.42);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+        drawRoundedRectPath(ctx, cx - s * 0.5, cy - s * 0.5, s, s, s * 0.40);
         ctx.fill();
       }
     }
   }
-
-  // 4. Subtle Center Medical Cross Emblem (<= 8% of area, safe within ECC-M)
-  const badgeR = gridW * 0.085;
-  const midX = gridX + gridW * 0.5;
-  const midY = gridY + gridW * 0.5;
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
-  ctx.beginPath();
-  ctx.arc(midX, midY, badgeR, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = theme.accent;
-  ctx.lineWidth = Math.max(2, cell * 0.28);
-  ctx.stroke();
-
-  // Crisp medical cross inside center emblem
-  const arm = badgeR * 0.52;
-  const thick = badgeR * 0.24;
-  ctx.fillStyle = theme.accent;
-  drawRoundedRectPath(ctx, midX - arm, midY - thick * 0.5, arm * 2, thick, 3);
-  ctx.fill();
-  drawRoundedRectPath(ctx, midX - thick * 0.5, midY - arm, thick, arm * 2, 3);
-  ctx.fill();
 
   ctx.restore();
 

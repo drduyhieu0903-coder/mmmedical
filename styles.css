@@ -4747,19 +4747,27 @@ html[data-theme="light"] .auth-error-banner {
 
 /* IPAD QR LAUNCH MODAL */
 .ipad-qr-box {
-  width: 196px;
-  height: 196px;
+  width: 268px;
+  height: 268px;
   margin: 4px auto;
-  padding: 8px;
+  padding: 10px;
   background: #ffffff;
-  border-radius: 14px;
+  border-radius: 16px;
   border: 1px solid var(--border-subtle);
   box-shadow: 0 8px 24px rgba(2, 6, 23, 0.25);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  overflow: hidden;
 }
-.ipad-qr-box svg {
+.ipad-qr-box svg,
+.ipad-qr-box img {
   width: 100%;
   height: 100%;
+  object-fit: contain;
   display: block;
+  border-radius: 10px;
 }
 .ipad-qr-url-box {
   text-align: center;

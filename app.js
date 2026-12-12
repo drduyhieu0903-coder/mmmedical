@@ -3106,10 +3106,10 @@ function bindUIEvents() {
         const dataUrl = await renderArtisticQRToDataURL(url, {
           themeId: qrArtThemeId,
           customImageUrl: qrArtCustomImageUrl,
-          sizePx: 520,
+          sizePx: 540,
           withCardFrame: false
         });
-        frame.innerHTML = `<img src="${dataUrl}" alt="Artistic Medical QR Code" style="width:236px;height:236px;border-radius:12px;display:block;margin:0 auto;box-shadow:0 8px 24px rgba(0,0,0,0.45);" />`;
+        frame.innerHTML = `<img src="${dataUrl}" alt="Artistic Medical QR Code" />`;
       } catch {
         frame.innerHTML = renderQRToSVG(url, { fg: '#0f172a', bg: '#ffffff' });
       }
