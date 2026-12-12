@@ -1527,6 +1527,27 @@ html, body {
   grid-template-rows: repeat(2, minmax(0, 1fr));
   gap: 6px;
 }
+.cbct-ws-grid[data-layout="nnt"] {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.28fr);
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1.05fr);
+}
+.cbct-ws-grid[data-layout="five"] {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1.05fr);
+}
+.cbct-ws-grid[data-layout="five"] [data-cbct-pane="axial"],
+.cbct-ws-grid[data-layout="five"] [data-cbct-pane="coronal"],
+.cbct-ws-grid[data-layout="five"] [data-cbct-pane="sagittal"] {
+  grid-column: span 2;
+}
+.cbct-ws-grid[data-layout="five"] [data-cbct-pane="multislice"],
+.cbct-ws-grid[data-layout="five"] [data-cbct-pane="pano"] {
+  grid-column: span 3;
+}
+.cbct-ws-grid[data-layout="opg-multi"] {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  grid-template-rows: minmax(0, 1fr);
+}
 .cbct-ws-grid[data-layout="tri"] {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   grid-template-rows: minmax(0, 1fr);
@@ -1613,6 +1634,219 @@ html, body {
   flex: 1;
   min-width: 60px;
   accent-color: #38bdf8;
+}
+.cbct-select,
+.cbct-ms-step-sel {
+  background: #091326;
+  color: #e2e8f0;
+  border: 1px solid rgba(56, 189, 248, 0.32);
+  border-radius: 6px;
+  padding: 3px 6px;
+  font-size: 11px;
+  max-width: 190px;
+}
+.cbct-mini-pill {
+  padding: 2px 7px;
+  font-size: 10px;
+  font-weight: 600;
+  border-radius: 999px;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  background: rgba(14, 165, 233, 0.14);
+  color: #7dd3fc;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.cbct-mini-pill:hover {
+  background: rgba(14, 165, 233, 0.28);
+  color: #f0f9ff;
+}
+.cbct-ms-foot {
+  gap: 6px;
+}
+.cbct-ms-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 6px;
+  padding: 1px 4px;
+}
+.cbct-ms-count-badge {
+  min-width: 18px;
+  text-align: center;
+  font-size: 11px;
+  color: #facc15;
+}
+.cbct-ms-slider {
+  accent-color: #a855f7;
+}
+
+/* ==================== CBCT STUDIO VIEW ==================== */
+.cbct-studio-section-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.cbct-studies-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.cbct-study-card {
+  background: rgba(12, 20, 38, 0.85);
+  border: 1px solid rgba(56, 189, 248, 0.22);
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cbct-study-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+.cbct-study-card h4 { margin: 0; font-size: 13.5px; color: #f8fafc; }
+.cbct-study-meta { font-size: 11px; color: #94a3b8; }
+.cbct-study-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; }
+
+.cbct-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(12, 20, 38, 0.72);
+  border: 1px solid var(--border-subtle);
+  margin-bottom: 14px;
+}
+.cbct-filter-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.cbct-filter-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.cbct-filter-controls input,
+.cbct-filter-controls select {
+  background: #070d1d;
+  border: 1px solid var(--border-subtle);
+  color: #f1f5f9;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+.cbct-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+  gap: 14px;
+}
+.cbct-cap-card {
+  background: rgba(10, 17, 34, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 12px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+.cbct-cap-card.is-selected {
+  border-color: #a855f7;
+  box-shadow: 0 0 0 2px rgba(168, 85, 247, 0.28);
+}
+.cbct-cap-thumb {
+  position: relative;
+  height: 176px;
+  background: #020612;
+  cursor: pointer;
+  overflow: hidden;
+}
+.cbct-cap-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.cbct-cap-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  background: rgba(2, 6, 23, 0.86);
+  color: #38bdf8;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+}
+.cbct-cap-check {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  background: rgba(2, 6, 23, 0.82);
+  color: #e2e8f0;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+}
+.cbct-cap-body {
+  padding: 10px 12px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+}
+.cbct-cap-title { font-size: 13px; font-weight: 700; color: #f8fafc; margin: 0; }
+.cbct-cap-note { font-size: 11.5px; color: #cbd5e1; margin: 0; line-height: 1.4; }
+.cbct-cap-meta { font-size: 10.5px; color: #94a3b8; }
+.cbct-cap-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: auto;
+  padding-top: 6px;
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
+}
+.cbct-compare-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.cbct-compare-slot {
+  background: #020612;
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  border-radius: 10px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cbct-compare-slot img {
+  width: 100%;
+  max-height: 58vh;
+  object-fit: contain;
+  border-radius: 6px;
+}
+html[data-theme="light"] .cbct-study-card,
+html[data-theme="light"] .cbct-filter-bar,
+html[data-theme="light"] .cbct-cap-card {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.14);
+}
+html[data-theme="light"] .cbct-study-card h4,
+html[data-theme="light"] .cbct-cap-title { color: #0f172a; }
+html[data-theme="light"] .cbct-cap-note { color: #334155; }
+html[data-theme="light"] .cbct-filter-controls input,
+html[data-theme="light"] .cbct-filter-controls select {
+  background: #f8fafc;
+  color: #0f172a;
 }
 .cbct-ws-statusbar {
   display: flex;

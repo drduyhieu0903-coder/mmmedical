@@ -7,9 +7,30 @@ import {
   getAssetCardThumbUrl,
   getClinicalGuideSpec
 } from './clinical-media.js';
-import { mountCBCTWorkstation } from './cbct-mpr-viewer.js';
+import { mountCBCTWorkstation, loadDicomFilesFromInput } from './cbct-mpr-viewer.js';
+import {
+  BUILTIN_CBCT_STUDY_ID,
+  listCbctStudies,
+  saveCustomCbctStudy,
+  deleteCustomCbctStudy,
+  listCbctCaptures,
+  saveCbctCapture,
+  updateCbctCaptureMeta,
+  deleteCbctCapture,
+  openPrintableCbctReport
+} from './cbct-study-manager.js';
 import { MMCRViewer3D } from './viewer-3d.js';
 import { renderQRToSVG } from './qr-generator.js';
+
+const cbctStudioState = {
+  studies: [],
+  captures: [],
+  planeFilter: 'all',
+  patientFilter: 'all',
+  query: '',
+  compareIds: [],
+  editingCapId: null
+};
 
 const state = {
   patients: [],
@@ -370,7 +391,7 @@ async function hydrateState() {
   try {
     savedRoute = sessionStorage.getItem('mmcr_active_route') || 'dashboard';
   } catch { /* ignore */ }
-  const validRoutes = ['dashboard', 'overview', 'cases', 'data', 'models', 'media', 'analysis', 'icons', 'about'];
+  const validRoutes = ['dashboard', 'overview', 'cases', 'data', 'models', 'cbct', 'media', 'analysis', 'icons', 'about'];
   if (validRoutes.includes(savedRoute) && savedRoute !== 'dashboard') {
     switchRoute(savedRoute);
   }
@@ -826,6 +847,7 @@ function renderActiveSecondaryView() {
   else if (state.activeRoute === 'cases') renderCaseLibraryView();
   else if (state.activeRoute === 'data') renderDataStudioView();
   else if (state.activeRoute === 'models') renderModelsCenterView();
+  else if (state.activeRoute === 'cbct') renderCbctStudioView();
   else if (state.activeRoute === 'media') renderMediaCenterView();
   else if (state.activeRoute === 'analysis') renderAnalysisView();
   else if (state.activeRoute === 'icons') renderIconPackView();
@@ -2305,7 +2327,7 @@ function closeModalById(closeId) {
   }
 }
 
-function openDicomMprModal(assetId) {
+function openDicomMprModal(assetId, launchOpts = {}) {
   const p = getActivePatient();
   const asset = p?.assets.find((a) => a.id === assetId) || p?.assets.find((a) => a.modality === 'cbct');
   const modal = document.getElementById('dicom-modal');
@@ -2315,14 +2337,343 @@ function openDicomMprModal(assetId) {
   activeCbctWorkstation?.dispose();
   activeCbctWorkstation = null;
 
-  document.getElementById('dicom-modal-title').textContent = `CBCT MPR Workstation — ${p?.caseBadge || 'MMCR'} (${asset?.dicomStudyUid || 'NNT-CBCT-618-SLICE'})`;
+  const studyTitle = launchOpts.studyTitle || asset?.dicomStudyUid || 'NNT-CBCT-618-SLICE';
+  document.getElementById('dicom-modal-title').textContent = `CBCT MPR & Multislice — ${p?.caseBadge || 'MMCR'} (${studyTitle})`;
   body.innerHTML = '<div id="cbct-ws-host" style="height:100%;width:100%;"></div>';
   modal.hidden = false;
 
   const host = document.getElementById('cbct-ws-host');
   activeCbctWorkstation = mountCBCTWorkstation(host, {
     compact: false,
-    caseLabel: `${p?.caseBadge || ''} • ${p?.patientId || ''}`
+    caseLabel: `${p?.caseBadge || ''} • ${p?.patientId || ''}`,
+    patientId: p?.patientId || 'VH-2025-001',
+    encounterId: p?.encounters?.[0]?.encounterId || '',
+    initialStudyId: launchOpts.studyId || BUILTIN_CBCT_STUDY_ID,
+    initialBookmark: launchOpts.bookmark || null,
+    apiFetch,
+    canMutateServer: canMutate(),
+    onCapture: () => {
+      if (state.activeRoute === 'cbct') renderCbctStudioView();
+    },
+    onVolumeImported: () => {
+      if (state.activeRoute === 'cbct') renderCbctStudioView();
+    }
+  });
+}
+
+async function openCbctCaptureModal(capId) {
+  const cap = cbctStudioState.captures.find((c) => c.id === capId);
+  if (!cap) return;
+  cbctStudioState.editingCapId = cap.id;
+  document.getElementById('cbct-cap-modal-eyebrow').textContent = `${cap.planeType || 'CBCT'} • ${cap.patientId || 'VH-2025-001'}`;
+  document.getElementById('cbct-cap-modal-title').textContent = cap.toothRegion || cap.studyTitle || 'Chi tiết ảnh cắt lớp CBCT';
+  const img = document.getElementById('cbct-cap-modal-img');
+  if (img) img.src = cap.dataUrl;
+  const regInp = document.getElementById('cbct-cap-region');
+  const plInp = document.getElementById('cbct-cap-plane');
+  const noteInp = document.getElementById('cbct-cap-note');
+  if (regInp) regInp.value = cap.toothRegion || '';
+  if (plInp) plInp.value = cap.planeType || 'CBCT';
+  if (noteInp) noteInp.value = cap.note || '';
+  const mprBtn = document.getElementById('btn-cbct-cap-open-mpr');
+  if (mprBtn) mprBtn.hidden = !cap.bookmark;
+  document.getElementById('cbct-cap-modal').hidden = false;
+}
+
+function openCbctCompareModal() {
+  const picked = cbctStudioState.compareIds
+    .map((id) => cbctStudioState.captures.find((c) => c.id === id))
+    .filter(Boolean);
+  if (picked.length < 2) {
+    showToast('Vui lòng tick chọn 2 ảnh CBCT để đối chiếu song song.', 'warn');
+    return;
+  }
+  const body = document.getElementById('cbct-compare-body');
+  if (!body) return;
+  body.innerHTML = `
+    <div class="cbct-compare-grid">
+      ${picked.slice(0, 2).map((c, idx) => `
+        <div class="cbct-compare-slot">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+            <strong style="color:#38bdf8;">#${idx + 1} • ${escapeHtml(c.planeType)}</strong>
+            <span class="mono" style="font-size:11px;color:#94a3b8;">${escapeHtml(c.patientId || '')}</span>
+          </div>
+          <img src="${c.dataUrl}" alt="${escapeHtml(c.toothRegion || c.planeType)}" />
+          <div style="font-size:12px;color:#f8fafc;font-weight:600;">${escapeHtml(c.toothRegion || 'Chưa gắn vùng răng')}</div>
+          <div style="font-size:11.5px;color:#cbd5e1;">${escapeHtml(c.note || '')}</div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+  document.getElementById('cbct-compare-modal').hidden = false;
+}
+
+async function renderCbctStudioView() {
+  const el = document.getElementById('view-cbct');
+  if (!el) return;
+
+  const p = getActivePatient();
+  const [studies, captures] = await Promise.all([
+    listCbctStudies(null),
+    listCbctCaptures(null)
+  ]);
+  cbctStudioState.studies = studies;
+  cbctStudioState.captures = captures;
+
+  const planeTabs = ['all', 'Multislice', 'Panoramic', 'Axial', 'Coronal', 'Sagittal', '4-Khung', 'Upload'];
+  const q = cbctStudioState.query.trim().toLowerCase();
+  const filteredCaptures = captures.filter((c) => {
+    if (cbctStudioState.planeFilter !== 'all' && c.planeType !== cbctStudioState.planeFilter) return false;
+    if (cbctStudioState.patientFilter === 'active' && c.patientId !== p?.patientId) return false;
+    if (q) {
+      const hay = `${c.toothRegion || ''} ${c.note || ''} ${c.studyTitle || ''} ${c.planeType || ''} ${c.patientId || ''}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  el.innerHTML = `
+    <div class="panel" style="margin-bottom:16px;">
+      <div class="cbct-studio-section-hdr" style="margin-bottom:0;">
+        <div>
+          <span class="modal-eyebrow">CBCT STUDIO • MULTISLICE &amp; QUẢN LÝ HÌNH ẢNH CTCB</span>
+          <h2 style="margin:2px 0 4px;">Quản lý Ca phim 3D &amp; Thư viện Hình ảnh CBCT</h2>
+          <div style="font-size:12.5px;color:var(--text-muted);">
+            Lưu trữ các lát cắt Multislice, Panoramic OPG, Axial, Coronal, Sagittal kèm tọa độ bookmark để mở lại đúng vị trí răng/ống thần kinh trên Trạm NNT.
+          </div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+          <button type="button" class="btn-primary-glow" id="cbct-studio-open-mpr">▦ Mở Trạm NNT Multislice</button>
+          <button type="button" class="btn-ghost" id="cbct-studio-upload-dicom">📂 Nạp DICOM / ZIP</button>
+          <button type="button" class="btn-ghost" id="cbct-studio-upload-img">🖼 Tải ảnh CBCT ngoài</button>
+          <button type="button" class="btn-ghost" id="cbct-studio-print-report">🖨 In báo cáo CBCT</button>
+          <input type="file" id="cbct-studio-dicom-inp" accept=".dcm,.zip" multiple hidden />
+          <input type="file" id="cbct-studio-img-inp" accept="image/*" multiple hidden />
+        </div>
+      </div>
+    </div>
+
+    <div class="cbct-studio-section-hdr">
+      <h3 style="margin:0;font-size:15px;">Kho Ca phim 3D CBCT (${studies.length})</h3>
+      <span style="font-size:12px;color:var(--text-muted);">Các khối DICOM tự nạp được lưu bền vững ngay trong trình duyệt (IndexedDB).</span>
+    </div>
+    <div class="cbct-studies-grid">
+      ${studies.map((s) => `
+        <article class="cbct-study-card">
+          <div class="cbct-study-card-top">
+            <div>
+              <h4>${escapeHtml(s.title)}</h4>
+              <div class="cbct-study-meta mono">${escapeHtml((s.dims || []).join('×'))} • ${s.spacingMm?.[0] || 0.675} mm • ${s.sliceCount || s.dims?.[2] || '--'} lát</div>
+            </div>
+            <span class="badge-chip">${s.isBuiltin ? 'Mẫu chuẩn NNT' : 'DICOM Tự nạp'}</span>
+          </div>
+          <div class="cbct-study-meta">FOV: ${escapeHtml((s.fovMm || []).map((v) => Math.round(v)).join('×'))} mm • Ca: <strong>${escapeHtml(s.patientId || 'VH-2025-001')}</strong></div>
+          <div class="cbct-study-actions">
+            <button type="button" class="btn-primary-glow btn-sm" data-open-cbct-study="${escapeHtml(s.studyId)}">▶ Mở MPR &amp; Multislice</button>
+            ${!s.isBuiltin ? `<button type="button" class="btn-ghost btn-sm" data-del-cbct-study="${escapeHtml(s.studyId)}">🗑 Xóa khối</button>` : ''}
+          </div>
+        </article>
+      `).join('')}
+    </div>
+
+    <div class="cbct-studio-section-hdr">
+      <h3 style="margin:0;font-size:15px;">Thư viện Hình ảnh Cắt lớp CBCT (${filteredCaptures.length}/${captures.length})</h3>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button type="button" class="btn-ghost btn-sm" id="cbct-studio-compare-btn" ${cbctStudioState.compareIds.length < 2 ? 'disabled' : ''}>
+          ⇄ Đối chiếu 2 ảnh (${cbctStudioState.compareIds.length}/2)
+        </button>
+        ${cbctStudioState.compareIds.length ? `<button type="button" class="btn-ghost btn-sm" id="cbct-studio-clear-cmp">Bỏ chọn</button>` : ''}
+      </div>
+    </div>
+
+    <div class="cbct-filter-bar">
+      <div class="cbct-filter-tabs">
+        ${planeTabs.map((t) => `
+          <button type="button" class="chip-sm ${cbctStudioState.planeFilter === t ? 'active' : ''}" data-cbct-plane-filter="${escapeHtml(t)}">
+            ${t === 'all' ? 'Tất cả mặt cắt' : escapeHtml(t)}
+          </button>
+        `).join('')}
+      </div>
+      <div class="cbct-filter-controls">
+        <select id="cbct-studio-patient-filter">
+          <option value="all" ${cbctStudioState.patientFilter === 'all' ? 'selected' : ''}>Tất cả bệnh nhân</option>
+          <option value="active" ${cbctStudioState.patientFilter === 'active' ? 'selected' : ''}>Chỉ ${escapeHtml(p?.caseBadge || 'Ca hiện tại')}</option>
+        </select>
+        <input type="search" id="cbct-studio-search" value="${escapeHtml(cbctStudioState.query)}" placeholder="Tìm vùng răng, ghi chú, mã ca..." />
+      </div>
+    </div>
+
+    ${filteredCaptures.length ? `
+      <div class="cbct-gallery-grid">
+        ${filteredCaptures.map((c) => {
+          const isSel = cbctStudioState.compareIds.includes(c.id);
+          return `
+            <article class="cbct-cap-card ${isSel ? 'is-selected' : ''}">
+              <div class="cbct-cap-thumb" data-inspect-cbct-cap="${escapeHtml(c.id)}">
+                <img src="${c.dataUrl}" alt="${escapeHtml(c.toothRegion || c.planeType)}" loading="lazy" />
+                <span class="cbct-cap-badge">${escapeHtml(c.planeType)}</span>
+                <label class="cbct-cap-check" onclick="event.stopPropagation();">
+                  <input type="checkbox" data-cmp-cbct-cap="${escapeHtml(c.id)}" ${isSel ? 'checked' : ''} /> So sánh
+                </label>
+              </div>
+              <div class="cbct-cap-body">
+                <h4 class="cbct-cap-title">${escapeHtml(c.toothRegion || c.planeType)}</h4>
+                <p class="cbct-cap-note">${escapeHtml(c.note || 'Chưa có ghi chú lâm sàng.')}</p>
+                <div class="cbct-cap-meta mono">${escapeHtml(c.patientId || 'VH-2025-001')} • ${new Date(c.createdAt || Date.now()).toLocaleString('vi-VN')}</div>
+                <div class="cbct-cap-actions">
+                  ${c.bookmark ? `<button type="button" class="btn-primary-glow btn-sm" data-mpr-bookmark="${escapeHtml(c.id)}">▦ Mở vị trí MPR</button>` : ''}
+                  <button type="button" class="btn-ghost btn-sm" data-inspect-cbct-cap="${escapeHtml(c.id)}">✎ Ghi chú</button>
+                  <a class="btn-ghost btn-sm" href="${c.dataUrl}" download="CBCT_${escapeHtml(c.planeType)}_${escapeHtml(c.id)}.png" style="text-decoration:none;">⬇</a>
+                  ${!c.isBuiltin ? `<button type="button" class="btn-ghost btn-sm" data-del-cbct-cap="${escapeHtml(c.id)}">🗑</button>` : ''}
+                </div>
+              </div>
+            </article>
+          `;
+        }).join('')}
+      </div>
+    ` : `
+      <div class="panel" style="text-align:center;padding:28px;color:var(--text-muted);">
+        Chưa có ảnh phù hợp bộ lọc. Mở Trạm NNT Multislice rồi bấm nút 📷 ở bất kỳ khung nào để lưu ảnh ngay vào đây.
+      </div>
+    `}
+  `;
+
+  document.getElementById('cbct-studio-open-mpr')?.addEventListener('click', () => openDicomMprModal(null));
+  document.getElementById('cbct-studio-upload-dicom')?.addEventListener('click', () => {
+    document.getElementById('cbct-studio-dicom-inp')?.click();
+  });
+  document.getElementById('cbct-studio-upload-img')?.addEventListener('click', () => {
+    document.getElementById('cbct-studio-img-inp')?.click();
+  });
+  document.getElementById('cbct-studio-print-report')?.addEventListener('click', () => {
+    openPrintableCbctReport(p, filteredCaptures);
+  });
+
+  document.getElementById('cbct-studio-dicom-inp')?.addEventListener('change', async (e) => {
+    const files = e.target.files;
+    if (!files?.length) return;
+    try {
+      showToast('Đang đọc & lưu chuỗi DICOM / ZIP vào CBCT Studio...', 'info');
+      const vol = await loadDicomFilesFromInput(files);
+      const saved = await saveCustomCbctStudy(vol, {
+        patientId: p?.patientId || 'VH-2025-001',
+        title: vol.meta?.title || `CBCT DICOM (${vol.dims?.join('×')})`
+      });
+      showToast(`Đã lưu ca phim ${saved.title}`, 'success');
+      renderCbctStudioView();
+    } catch (err) {
+      showToast(`Không nạp được DICOM: ${err.message}`, 'error');
+    }
+    e.target.value = '';
+  });
+
+  document.getElementById('cbct-studio-img-inp')?.addEventListener('change', async (e) => {
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
+    for (const f of files) {
+      const dataUrl = await new Promise((resolve, reject) => {
+        const rd = new FileReader();
+        rd.onload = () => resolve(rd.result);
+        rd.onerror = () => reject(new Error('Đọc file thất bại'));
+        rd.readAsDataURL(f);
+      });
+      await saveCbctCapture({
+        patientId: p?.patientId || 'VH-2025-001',
+        studyId: BUILTIN_CBCT_STUDY_ID,
+        studyTitle: f.name,
+        planeType: 'Upload',
+        toothRegion: f.name.replace(/\.[^/.]+$/, ''),
+        note: 'Ảnh CBCT tải lên trực tiếp từ máy trạm',
+        dataUrl,
+        bookmark: null
+      }, apiFetch, canMutate());
+    }
+    showToast(`Đã lưu ${files.length} ảnh CBCT vào thư viện.`, 'success');
+    e.target.value = '';
+    renderCbctStudioView();
+  });
+
+  document.getElementById('cbct-studio-compare-btn')?.addEventListener('click', openCbctCompareModal);
+  document.getElementById('cbct-studio-clear-cmp')?.addEventListener('click', () => {
+    cbctStudioState.compareIds = [];
+    renderCbctStudioView();
+  });
+
+  document.getElementById('cbct-studio-patient-filter')?.addEventListener('change', (e) => {
+    cbctStudioState.patientFilter = e.target.value;
+    renderCbctStudioView();
+  });
+  document.getElementById('cbct-studio-search')?.addEventListener('input', (e) => {
+    cbctStudioState.query = e.target.value;
+    renderCbctStudioView();
+    const inp = document.getElementById('cbct-studio-search');
+    if (inp) {
+      inp.focus();
+      inp.setSelectionRange(inp.value.length, inp.value.length);
+    }
+  });
+
+  el.querySelectorAll('[data-cbct-plane-filter]').forEach((b) => {
+    b.addEventListener('click', () => {
+      cbctStudioState.planeFilter = b.dataset.cbctPlaneFilter;
+      renderCbctStudioView();
+    });
+  });
+
+  el.querySelectorAll('[data-open-cbct-study]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const sid = b.dataset.openCbctStudy;
+      const st = cbctStudioState.studies.find((x) => x.studyId === sid);
+      openDicomMprModal(null, { studyId: sid, studyTitle: st?.title || sid });
+    });
+  });
+
+  el.querySelectorAll('[data-del-cbct-study]').forEach((b) => {
+    b.addEventListener('click', async () => {
+      await deleteCustomCbctStudy(b.dataset.delCbctStudy);
+      showToast('Đã xóa ca phim CBCT tự nạp.', 'info');
+      renderCbctStudioView();
+    });
+  });
+
+  el.querySelectorAll('[data-mpr-bookmark]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const cap = cbctStudioState.captures.find((c) => c.id === b.dataset.mprBookmark);
+      if (!cap) return;
+      openDicomMprModal(null, {
+        studyId: cap.studyId || BUILTIN_CBCT_STUDY_ID,
+        studyTitle: cap.studyTitle || cap.toothRegion,
+        bookmark: cap.bookmark || null
+      });
+    });
+  });
+
+  el.querySelectorAll('[data-inspect-cbct-cap]').forEach((node) => {
+    node.addEventListener('click', () => openCbctCaptureModal(node.dataset.inspectCbctCap));
+  });
+
+  el.querySelectorAll('[data-cmp-cbct-cap]').forEach((chk) => {
+    chk.addEventListener('change', () => {
+      const id = chk.dataset.cmpCbctCap;
+      if (chk.checked) {
+        if (!cbctStudioState.compareIds.includes(id)) {
+          if (cbctStudioState.compareIds.length >= 2) cbctStudioState.compareIds.shift();
+          cbctStudioState.compareIds.push(id);
+        }
+      } else {
+        cbctStudioState.compareIds = cbctStudioState.compareIds.filter((x) => x !== id);
+      }
+      renderCbctStudioView();
+    });
+  });
+
+  el.querySelectorAll('[data-del-cbct-cap]').forEach((b) => {
+    b.addEventListener('click', async () => {
+      await deleteCbctCapture(b.dataset.delCbctCap, apiFetch, canMutate());
+      cbctStudioState.compareIds = cbctStudioState.compareIds.filter((x) => x !== b.dataset.delCbctCap);
+      showToast('Đã xóa ảnh CBCT.', 'info');
+      renderCbctStudioView();
+    });
   });
 }
 
@@ -4327,8 +4678,14 @@ function bindUIEvents() {
         return;
       }
     }
-    if (e.key === 'Escape' && state.activeRoute === 'models' && state.triStudioFullscreen) {
-      setTriStudioFullscreen(false, true);
+    if (e.key === 'Escape') {
+      const cmpM = document.getElementById('cbct-compare-modal');
+      const capM = document.getElementById('cbct-cap-modal');
+      if (cmpM && !cmpM.hidden) { closeModalById('cbct-compare-modal'); return; }
+      if (capM && !capM.hidden) { closeModalById('cbct-cap-modal'); return; }
+      if (state.activeRoute === 'models' && state.triStudioFullscreen) {
+        setTriStudioFullscreen(false, true);
+      }
     }
   });
 
@@ -4433,6 +4790,28 @@ function bindUIEvents() {
     if (emptyUpBtn) {
       openUploadModal(null, '', emptyUpBtn.dataset.triEmptyUpload);
     }
+  });
+
+  document.getElementById('btn-cbct-cap-save')?.addEventListener('click', async () => {
+    const id = cbctStudioState.editingCapId;
+    if (!id) return;
+    const toothRegion = document.getElementById('cbct-cap-region')?.value.trim() || '';
+    const note = document.getElementById('cbct-cap-note')?.value.trim() || '';
+    await updateCbctCaptureMeta(id, { toothRegion, note });
+    closeModalById('cbct-cap-modal');
+    showToast('Đã cập nhật vùng răng & ghi chú CBCT.', 'success');
+    if (state.activeRoute === 'cbct') renderCbctStudioView();
+  });
+
+  document.getElementById('btn-cbct-cap-open-mpr')?.addEventListener('click', () => {
+    const cap = cbctStudioState.captures.find((c) => c.id === cbctStudioState.editingCapId);
+    if (!cap) return;
+    closeModalById('cbct-cap-modal');
+    openDicomMprModal(null, {
+      studyId: cap.studyId || BUILTIN_CBCT_STUDY_ID,
+      studyTitle: cap.studyTitle || cap.toothRegion,
+      bookmark: cap.bookmark || null
+    });
   });
 }
 

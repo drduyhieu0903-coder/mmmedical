@@ -5,6 +5,7 @@ import {
   getClinicalGuideSpec
 } from './clinical-media.js';
 import { mountCBCTWorkstation } from './cbct-mpr-viewer.js';
+import { listCbctCaptures, openPrintableCbctReport, BUILTIN_CBCT_STUDY_ID } from './cbct-study-manager.js';
 import { MMCRViewer3D } from './viewer-3d.js';
 import { renderQRToSVG } from './qr-generator.js';
 
@@ -401,18 +402,64 @@ function renderPatientsTab() {
   `;
 }
 
+async function renderIpadCbctCapturesBar(patient) {
+  const bar = document.getElementById('m-cbct-captures-bar');
+  if (!bar) return;
+  const caps = await listCbctCaptures(null);
+  bar.innerHTML = `
+    <div class="m-cbct-gallery-hdr">
+      <strong style="font-size:13px;">Thư viện Ảnh CBCT (${caps.length})</strong>
+      <button type="button" class="m-chip" id="m-cbct-print-btn">🖨 In báo cáo A4</button>
+    </div>
+    <div class="m-cbct-gallery-strip">
+      ${caps.map((c) => `
+        <article class="m-cbct-cap-chip">
+          <img src="${c.dataUrl}" alt="${escapeHtml(c.toothRegion || c.planeType)}" />
+          <div class="m-cbct-cap-meta">
+            <strong>${escapeHtml(c.planeType)} • ${escapeHtml(c.toothRegion || '')}</strong>
+            <span style="color:var(--m-muted);font-size:10px;">${escapeHtml(c.note || '')}</span>
+            ${c.bookmark ? `<button type="button" data-ipad-mpr-bm="${escapeHtml(c.id)}">▦ Mở vị trí MPR</button>` : ''}
+          </div>
+        </article>
+      `).join('')}
+    </div>
+  `;
+  document.getElementById('m-cbct-print-btn')?.addEventListener('click', () => {
+    openPrintableCbctReport(patient, caps);
+  });
+  bar.querySelectorAll('[data-ipad-mpr-bm]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const cap = caps.find((x) => x.id === b.dataset.ipadMprBm);
+      if (!cap || !ipadCbctWs) return;
+      if (cap.studyId && cap.studyId !== (ipadCbctWs.volume?.meta?.studyId || BUILTIN_CBCT_STUDY_ID)) {
+        ipadCbctWs.options.initialBookmark = cap.bookmark;
+        ipadCbctWs.loadStudyById(cap.studyId);
+      } else {
+        ipadCbctWs.applyBookmarkState(cap.bookmark);
+      }
+      document.getElementById('m-cbct-workstation-root')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
+}
+
 function ensureIpadCbctWorkstation(patient) {
   const host = document.getElementById('m-cbct-workstation-root');
   if (!host) return;
   if (!ipadCbctWs) {
     ipadCbctWs = mountCBCTWorkstation(host, {
       compact: true,
-      caseLabel: `${patient?.caseBadge || ''} • ${patient?.patientId || ''}`
+      caseLabel: `${patient?.caseBadge || ''} • ${patient?.patientId || ''}`,
+      patientId: patient?.patientId || 'VH-2025-001',
+      apiFetch,
+      canMutateServer: Boolean(state.user && state.user.role !== 'viewer'),
+      onCapture: () => renderIpadCbctCapturesBar(patient),
+      onVolumeImported: () => renderIpadCbctCapturesBar(patient)
     });
   } else {
     ipadCbctWs.setCaseLabel(`${patient?.caseBadge || ''} • ${patient?.patientId || ''}`);
     ipadCbctWs.scheduleRender();
   }
+  renderIpadCbctCapturesBar(patient);
 }
 
 function renderMediaTab() {

@@ -89,6 +89,10 @@
           <img src="./assets/icons/png/ios-model.png" alt="" class="nav-icon-3d" />
           <span>3D Studio</span>
         </button>
+        <button type="button" class="nav-item" data-view="cbct">
+          <img src="./assets/icons/png/cbct-3d-scan.png" alt="" class="nav-icon-3d" />
+          <span>CBCT Studio</span>
+        </button>
         <button type="button" class="nav-item" data-view="media">
           <img src="./assets/icons/png/medical-history-case.png" alt="" class="nav-icon-3d" />
           <span>Media Center</span>
@@ -456,6 +460,9 @@
 
         <!-- VIEW 3: 3D MODELS CENTER -->
         <section id="view-models" class="route-view"></section>
+
+        <!-- VIEW 3B: CBCT STUDIO (Multislice & CBCT Image Manager) -->
+        <section id="view-cbct" class="route-view"></section>
 
         <!-- VIEW 4: MEDIA CENTER -->
         <section id="view-media" class="route-view"></section>
@@ -1227,6 +1234,61 @@
           <a href="./ipad" class="btn-primary-glow" id="btn-preview-ipad" style="text-decoration:none;">Mở giao diện iPad ngay →</a>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- MODAL 8: CBCT CAPTURE INSPECT & CLINICAL NOTE -->
+  <div class="mmcr-modal" id="cbct-cap-modal" hidden>
+    <div class="modal-backdrop" data-close-modal="cbct-cap-modal"></div>
+    <div class="modal-panel modal-wide" style="max-width:760px;">
+      <div class="modal-header">
+        <div>
+          <span class="modal-eyebrow" id="cbct-cap-modal-eyebrow">CBCT IMAGE RECORD</span>
+          <h3 id="cbct-cap-modal-title">Chi tiết ảnh cắt lớp CBCT</h3>
+        </div>
+        <button type="button" class="modal-close" data-close-modal="cbct-cap-modal" aria-label="Đóng">✕</button>
+      </div>
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:12px;">
+        <div style="background:#020612;border:1px solid rgba(56,189,248,0.25);border-radius:10px;padding:8px;text-align:center;">
+          <img id="cbct-cap-modal-img" alt="CBCT Capture" style="max-width:100%;max-height:46vh;object-fit:contain;border-radius:6px;" />
+        </div>
+        <div class="form-row-2">
+          <label class="form-field">
+            <span>Vùng răng / Vị trí giải phẫu</span>
+            <input type="text" id="cbct-cap-region" placeholder="VD: Răng 36-37, Ống thần kinh IAN..." />
+          </label>
+          <label class="form-field">
+            <span>Mặt cắt / Loại ảnh</span>
+            <input type="text" id="cbct-cap-plane" readonly />
+          </label>
+        </div>
+        <label class="form-field">
+          <span>Ghi chú chẩn đoán &amp; Kế hoạch (mm xương, khoảng cách ống TK...)</span>
+          <input type="text" id="cbct-cap-note" placeholder="Nhập ghi chú lâm sàng cho bác sĩ..." />
+        </label>
+        <div class="modal-actions-end" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
+          <button type="button" class="btn-ghost" id="btn-cbct-cap-open-mpr">▦ Mở lại vị trí trên MPR</button>
+          <div style="display:flex;gap:8px;">
+            <button type="button" class="btn-ghost" data-close-modal="cbct-cap-modal">Hủy</button>
+            <button type="button" class="btn-primary-glow" id="btn-cbct-cap-save">Lưu thông tin</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 9: CBCT 2-IMAGE COMPARE -->
+  <div class="mmcr-modal" id="cbct-compare-modal" hidden>
+    <div class="modal-backdrop" data-close-modal="cbct-compare-modal"></div>
+    <div class="modal-panel modal-wide" style="max-width:1120px;">
+      <div class="modal-header">
+        <div>
+          <span class="modal-eyebrow">CBCT SIDE-BY-SIDE COMPARISON</span>
+          <h3>Đối chiếu song song 2 ảnh CBCT</h3>
+        </div>
+        <button type="button" class="modal-close" data-close-modal="cbct-compare-modal" aria-label="Đóng">✕</button>
+      </div>
+      <div class="modal-body" id="cbct-compare-body"></div>
     </div>
   </div>
 

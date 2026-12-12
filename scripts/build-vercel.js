@@ -13,6 +13,7 @@ const STATIC_FILES = [
   'ipad.js',
   'viewer-3d.js',
   'cbct-mpr-viewer.js',
+  'cbct-study-manager.js',
   'clinical-media.js',
   'medical-imagery.js',
   'mesh-optimizer.js',

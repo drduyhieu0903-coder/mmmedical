@@ -5,6 +5,14 @@
  * Angle measurement, 3D IAN Nerve tracing, Cine playback, PNG snapshot & local DICOM/ZIP import.
  */
 
+import {
+  BUILTIN_CBCT_STUDY_ID,
+  listCbctStudies,
+  loadCustomCbctStudyVolume,
+  saveCustomCbctStudy,
+  saveCbctCapture
+} from './cbct-study-manager.js';
+
 const DEFAULT_META_URL = './assets/demo_cbct/cbct_sample_meta.json';
 const DEFAULT_VOL_URL = './assets/demo_cbct/cbct_sample_vol.vxl';
 
@@ -13,6 +21,7 @@ const LUT_MAX_HU = 4500;
 const LUT_LEN = LUT_MAX_HU - LUT_MIN_HU + 1;
 const PANO_Z_MIN = 0.02;
 const PANO_Z_MAX = 0.88;
+const MULTISLICE_COUNTS = [1, 3, 5, 7];
 
 export const CBCT_PRESETS = [
   { id: 'bone', label: 'Xương chuẩn', wl: 550, ww: 2300, mode: 'mpr', slabMm: 0.7, sharpen: false },
@@ -702,7 +711,10 @@ export class CBCTMprWorkstation {
       drawingNewArch: false,
       draftArchPts: [],
       tool: 'crosshair', // 'crosshair' | 'scroll' | 'wl' | 'panzoom' | 'ruler' | 'angle' | 'nerve' | 'arch'
-      layout: 'quad', // 'quad' | 'tri' | 'pano-top'
+      layout: options.initialLayout || 'nnt', // 'nnt' | 'five' | 'opg-multi' | 'quad'
+      nntOrthoPlane: 'sagittal', // 'sagittal' | 'coronal'
+      multisliceCount: 3, // 1 | 3 | 5 | 7
+      multisliceStepMm: 2, // 1 | 2 | 3 | 5
       soloPane: null,
       cinePlaying: false,
       advOpen: false,
@@ -720,16 +732,18 @@ export class CBCTMprWorkstation {
       ],
       panes: {
         axial: { zoom: 1.08, panX: 0, panY: 0 },
+        multislice: { zoom: 1.0, panX: 0, panY: 0 },
         coronal: { zoom: 1.08, panX: 0, panY: 0 },
         sagittal: { zoom: 1.08, panX: 0, panY: 0 },
         pano: { zoom: 1.08, panX: 0, panY: 0 }
       },
-      rulers: { axial: [], coronal: [], sagittal: [], pano: [] },
-      angles: { axial: [], coronal: [], sagittal: [], pano: [] },
+      rulers: { axial: [], multislice: [], coronal: [], sagittal: [], pano: [] },
+      angles: { axial: [], multislice: [], coronal: [], sagittal: [], pano: [] },
       pendingPts: null, // { plane, type, pts: [{u,v}] }
       nervePoints: [], // [{ xMm, yMm, zMm }]
       hoverInfo: null
     };
+    this.multisliceSlots = []; // per-strip screen boxes & arch metadata
 
     this.cineTimer = null;
     this.dragState = null;
@@ -742,22 +756,53 @@ export class CBCTMprWorkstation {
     this.buildDOM();
     this.rebuildLUT();
     this.bindEvents();
+    this.refreshStudyDropdown();
     this.initVolume();
   }
 
-  async initVolume() {
-    this.setLoading(true, 6, 'Đang kết nối dữ liệu CBCT thực tế...');
+  async refreshStudyDropdown() {
+    const sel = document.getElementById(`${this.uid}-study-select`);
+    if (!sel) return;
+    const studies = await listCbctStudies(this.options.patientId || null);
+    const curId = this.volume?.meta?.studyId || this.options.initialStudyId || BUILTIN_CBCT_STUDY_ID;
+    sel.innerHTML = studies
+      .map((s) => `<option value="${escapeHtml(s.studyId)}" ${s.studyId === curId ? 'selected' : ''}>${escapeHtml(s.title)}</option>`)
+      .join('');
+  }
+
+  async loadStudyById(studyId) {
+    this.setLoading(true, 10, 'Đang mở khối phim CBCT...');
     try {
-      const vol = await loadDefaultCBCTVolume((pct, msg) => {
-        if (!this.disposed) this.setLoading(true, pct, msg);
-      });
+      let vol = null;
+      if (!studyId || studyId === BUILTIN_CBCT_STUDY_ID) {
+        vol = await loadDefaultCBCTVolume((pct, msg) => {
+          if (!this.disposed) this.setLoading(true, pct, msg);
+        });
+      } else {
+        vol = await loadCustomCbctStudyVolume(studyId);
+        if (!vol) {
+          vol = await loadDefaultCBCTVolume((pct, msg) => {
+            if (!this.disposed) this.setLoading(true, pct, msg);
+          });
+        }
+      }
       if (this.disposed) return;
       this.setVolume(vol);
+      if (this.options.initialBookmark) {
+        this.applyBookmarkState(this.options.initialBookmark);
+        this.options.initialBookmark = null;
+      }
+      this.refreshStudyDropdown();
       this.setLoading(false);
     } catch (err) {
-      if (this.disposed) return;
-      this.setLoading(true, 100, `Lỗi tải CBCT: ${err.message}`);
+      if (!this.disposed) {
+        this.setLoading(true, 100, `Lỗi tải CBCT: ${err.message}`);
+      }
     }
+  }
+
+  async initVolume() {
+    return this.loadStudyById(this.options.initialStudyId || BUILTIN_CBCT_STUDY_ID);
   }
 
   setVolume(vol) {
@@ -776,8 +821,8 @@ export class CBCTMprWorkstation {
       this.state.ww = m.defaultWindow.ww;
     }
     this.state.thetaDeg = 0;
-    this.state.rulers = { axial: [], coronal: [], sagittal: [], pano: [] };
-    this.state.angles = { axial: [], coronal: [], sagittal: [], pano: [] };
+    this.state.rulers = { axial: [], multislice: [], coronal: [], sagittal: [], pano: [] };
+    this.state.angles = { axial: [], multislice: [], coronal: [], sagittal: [], pano: [] };
     this.state.nervePoints = [];
     this.state.pendingPts = null;
     this.resetPanZoom();
@@ -826,12 +871,15 @@ export class CBCTMprWorkstation {
           </div>
 
           <div class="cbct-tb-group">
-            <button type="button" class="cbct-chip active" data-cbct-layout="quad" title="4 khung chuẩn">2×2</button>
-            <button type="button" class="cbct-chip" data-cbct-layout="tri" title="3 mặt phẳng MPR">3M</button>
-            <button type="button" class="cbct-chip" data-cbct-layout="pano-top" title="OPG phóng rộng">OPG</button>
+            <select id="${uid}-study-select" class="cbct-study-sel" title="Chọn khối phim CBCT 3D"></select>
+            <button type="button" class="cbct-chip active" data-cbct-layout="nnt" title="Axial • Multislice • Sagittal/Coronal • Panoramic (Kiểu NNT)">NNT</button>
+            <button type="button" class="cbct-chip" data-cbct-layout="five" title="Tất cả 5 khung cùng lúc">5 Khung</button>
+            <button type="button" class="cbct-chip" data-cbct-layout="opg-multi" title="OPG + Multislice toàn hàm">OPG+MS</button>
+            <button type="button" class="cbct-chip" data-cbct-layout="quad" title="4 khung MPR cổ điển">MPR 4</button>
             <button type="button" class="cbct-btn" id="${uid}-draw-arch" title="Vẽ mới đường cung hàm OPG nhiều điểm trên mặt cắt Axial">〰 Vẽ cung</button>
             <button type="button" class="cbct-btn" id="${uid}-adv-toggle" title="Mở thanh tinh chỉnh WL/WW, Slab, Cung OPG, Cine">⚙ Tinh chỉnh</button>
-            <button type="button" class="cbct-btn" id="${uid}-export-png" title="Lưu ảnh 4 mặt cắt PNG">📷 PNG</button>
+            <button type="button" class="cbct-btn" id="${uid}-save-quad-cap" title="Chụp lưu tổng hợp vào Kho Quản lý CTCB">💾 Lưu ảnh</button>
+            <button type="button" class="cbct-btn" id="${uid}-export-png" title="Tải về ảnh PNG">📷 PNG</button>
             <button type="button" class="cbct-btn cbct-btn-accent" id="${uid}-open-dicom" title="Nạp chuỗi .DCM hoặc file .ZIP DICOM từ máy">📂 DICOM</button>
             <button type="button" class="cbct-btn" id="${uid}-reset" title="Khôi phục góc nhìn & độ tương phản mặc định">↺</button>
           </div>
@@ -901,11 +949,12 @@ export class CBCTMprWorkstation {
             <div class="cbct-load-track"><div class="cbct-load-fill" id="${uid}-load-bar"></div></div>
           </div>
 
-          <div class="cbct-ws-grid" id="${uid}-grid" data-layout="quad">
-            ${this.renderPaneShell('axial', 'AXIAL • Mặt cắt Ngang', '#38bdf8')}
-            ${this.renderPaneShell('coronal', 'CORONAL • Đứng ngang', '#22c55e')}
-            ${this.renderPaneShell('sagittal', 'SAGITTAL • Đứng dọc', '#f59e0b')}
-            ${this.renderPaneShell('pano', 'PANORAMIC • Toàn cảnh OPG', '#a78bfa')}
+          <div class="cbct-ws-grid" id="${uid}-grid" data-layout="nnt">
+            ${this.renderPaneShell('axial', 'Axial • Mặt cắt Ngang', '#22c55e')}
+            ${this.renderPaneShell('multislice', 'Multislice • Thiết diện Vuông góc', '#facc15')}
+            ${this.renderPaneShell('coronal', 'Coronal • Đứng ngang', '#38bdf8', true)}
+            ${this.renderPaneShell('sagittal', 'Sagittal • Đứng dọc', '#f59e0b', true)}
+            ${this.renderPaneShell('pano', 'Panoramic • Toàn cảnh OPG', '#a78bfa')}
           </div>
         </div>
 
@@ -926,29 +975,52 @@ export class CBCTMprWorkstation {
     this.loadingTxtEl = document.getElementById(`${uid}-load-txt`);
     this.canvases = {
       axial: this.rootEl.querySelector('canvas[data-pane="axial"]'),
+      multislice: this.rootEl.querySelector('canvas[data-pane="multislice"]'),
       coronal: this.rootEl.querySelector('canvas[data-pane="coronal"]'),
       sagittal: this.rootEl.querySelector('canvas[data-pane="sagittal"]'),
       pano: this.rootEl.querySelector('canvas[data-pane="pano"]')
     };
   }
 
-  renderPaneShell(plane, title, accent) {
+  renderPaneShell(plane, title, accent, withOrthoToggle = false) {
+    const isMs = plane === 'multislice';
     return `
       <section class="cbct-pane" data-cbct-pane="${plane}">
         <header class="cbct-pane-head">
-          <span class="cbct-pane-title" style="color:${accent};" id="${this.uid}-hdr-${plane}">${escapeHtml(title)}</span>
+          <div style="display:flex;align-items:center;gap:6px;min-width:0;">
+            <span class="cbct-pane-title" style="color:${accent};" id="${this.uid}-hdr-${plane}">${escapeHtml(title)}</span>
+            ${withOrthoToggle ? `<button type="button" class="cbct-mini-pill" data-swap-ortho title="Chuyển Sagittal ⇄ Coronal">⇄ Đổi mặt</button>` : ''}
+          </div>
           <div class="cbct-pane-btns">
-            <button type="button" class="cbct-mini-btn" data-step-plane="${plane}" data-step="-1" title="Lát trước">−</button>
-            <button type="button" class="cbct-mini-btn" data-step-plane="${plane}" data-step="1" title="Lát sau">+</button>
+            ${!isMs ? `<button type="button" class="cbct-mini-btn" data-step-plane="${plane}" data-step="-1" title="Lát trước">−</button>
+            <button type="button" class="cbct-mini-btn" data-step-plane="${plane}" data-step="1" title="Lát sau">+</button>` : ''}
+            <button type="button" class="cbct-mini-btn" data-capture-plane="${plane}" title="Chụp &amp; lưu vào Quản lý hình ảnh CTCB">📷</button>
+            <button type="button" class="cbct-mini-btn" data-fit-plane="${plane}" title="Khớp vừa khung">□</button>
             <button type="button" class="cbct-mini-btn" data-solo-plane="${plane}" title="Phóng to toàn khung ô này">⛶</button>
           </div>
         </header>
         <div class="cbct-canvas-box" data-canvas-box="${plane}">
           <canvas data-pane="${plane}"></canvas>
         </div>
-        <footer class="cbct-pane-foot">
-          <span class="mono cbct-slice-label" id="${this.uid}-lbl-${plane}">--</span>
-          <input type="range" class="cbct-slice-slider" data-slice-slider="${plane}" min="0" max="1" step="0.002" value="0.5" />
+        <footer class="cbct-pane-foot ${isMs ? 'cbct-ms-foot' : ''}">
+          ${isMs ? `
+            <div class="cbct-ms-stepper">
+              <button type="button" class="cbct-mini-btn" data-ms-count-delta="-1" title="Giảm số lát thiết diện">&lt;</button>
+              <strong class="mono cbct-ms-count-badge" id="${this.uid}-ms-count">3</strong>
+              <button type="button" class="cbct-mini-btn" data-ms-count-delta="1" title="Tăng số lát thiết diện">&gt;</button>
+            </div>
+            <select id="${this.uid}-ms-step" class="cbct-ms-step-sel" title="Khoảng cách giữa các lát thiết diện (mm)">
+              <option value="1">1 mm</option>
+              <option value="2" selected>2 mm</option>
+              <option value="3">3 mm</option>
+              <option value="5">5 mm</option>
+            </select>
+            <span class="mono cbct-slice-label" id="${this.uid}-lbl-${plane}" style="min-width:96px;">0.0 mm</span>
+            <input type="range" class="cbct-slice-slider cbct-ms-slider" data-slice-slider="multislice" min="0" max="1" step="0.002" value="0.5" />
+          ` : `
+            <span class="mono cbct-slice-label" id="${this.uid}-lbl-${plane}">--</span>
+            <input type="range" class="cbct-slice-slider" data-slice-slider="${plane}" min="0" max="1" step="0.002" value="0.5" />
+          `}
         </footer>
       </section>
     `;
@@ -1455,17 +1527,18 @@ export class CBCTMprWorkstation {
       // Bright green centerline spline
       drawPoly(samples, '#22c55e', 1.9);
 
-      // Red perpendicular cross-section tick synced with Panoramic vertical cursor
-      const match = this.findClosestArchSample(cxVox, cyVox);
-      const mPt = samples[match.col];
-      if (mPt) {
-        const halfT = this.panoCache.halfThickVox || 12;
-        const x1 = geom.drawX + ((mPt.x - mPt.nx * halfT) / Math.max(1, nx - 1)) * geom.drawW;
-        const y1 = geom.drawY + ((mPt.y - mPt.ny * halfT) / Math.max(1, ny - 1)) * geom.drawH;
-        const x2 = geom.drawX + ((mPt.x + mPt.nx * halfT) / Math.max(1, nx - 1)) * geom.drawW;
-        const y2 = geom.drawY + ((mPt.y + mPt.ny * halfT) / Math.max(1, ny - 1)) * geom.drawH;
-        ctx.strokeStyle = '#ef4444';
-        ctx.lineWidth = 2.0;
+      // Multislice perpendicular ticks synced along arch (center = RED, flanking = YELLOW)
+      const msDescs = this.getMultisliceDescriptors();
+      const halfT = this.panoCache.halfThickVox || 12;
+      for (const d of msDescs) {
+        const pt = d.sample;
+        if (!pt) continue;
+        const x1 = geom.drawX + ((pt.x - pt.nx * halfT) / Math.max(1, nx - 1)) * geom.drawW;
+        const y1 = geom.drawY + ((pt.y - pt.ny * halfT) / Math.max(1, ny - 1)) * geom.drawH;
+        const x2 = geom.drawX + ((pt.x + pt.nx * halfT) / Math.max(1, nx - 1)) * geom.drawW;
+        const y2 = geom.drawY + ((pt.y + pt.ny * halfT) / Math.max(1, ny - 1)) * geom.drawH;
+        ctx.strokeStyle = d.isCenter ? '#ef4444' : 'rgba(234, 179, 8, 0.86)';
+        ctx.lineWidth = d.isCenter ? 2.1 : 1.3;
         ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
       }
 
@@ -1565,9 +1638,17 @@ export class CBCTMprWorkstation {
         ctx.strokeStyle = 'rgba(34, 197, 94, 0.85)';
         ctx.lineWidth = 1.25;
         ctx.beginPath(); ctx.moveTo(0, yZ); ctx.lineTo(geom.cssW, yZ); ctx.stroke();
-        ctx.strokeStyle = 'rgba(239, 68, 68, 0.92)';
-        ctx.lineWidth = 1.4;
-        ctx.beginPath(); ctx.moveTo(xP, 0); ctx.lineTo(xP, geom.cssH); ctx.stroke();
+
+        // Multislice guide lines: yellow neighbors + red center
+        const msDescs = this.getMultisliceDescriptors();
+        const tLen = Math.max(1e-5, this.panoCache.totalLen);
+        for (const d of msDescs) {
+          if (d.outOfRange) continue;
+          const xm = geom.drawX + clamp(d.s / tLen, 0, 1) * geom.drawW;
+          ctx.strokeStyle = d.isCenter ? 'rgba(239, 68, 68, 0.94)' : 'rgba(234, 179, 8, 0.72)';
+          ctx.lineWidth = d.isCenter ? 1.55 : 1.05;
+          ctx.beginPath(); ctx.moveTo(xm, 0); ctx.lineTo(xm, geom.cssH); ctx.stroke();
+        }
 
         const arcOffsetMm = ((this.panoCache.samples[match.col]?.s || 0) - this.panoCache.totalLen * 0.5) * sp[0];
         ctx.font = '700 11px JetBrains Mono, monospace';
@@ -1737,7 +1818,433 @@ export class CBCTMprWorkstation {
     } else if (plane === 'pano') {
       if (lbl) lbl.textContent = `Dày lớp ${this.state.panoThicknessMm} mm • Đường cung ${Math.round((this.panoCache?.totalLen || 0) * sp[0])} mm`;
       if (slider && document.activeElement !== slider) slider.value = String(clamp((this.state.panoThicknessMm - 2) / 34, 0, 1));
+    } else if (plane === 'multislice') {
+      const cxVox = this.state.cx * (nx - 1);
+      const cyVox = this.state.cy * (ny - 1);
+      const match = this.findClosestArchSample(cxVox, cyVox);
+      const arcOffsetMm = ((this.panoCache?.samples[match.col]?.s || 0) - (this.panoCache?.totalLen || 0) * 0.5) * sp[0];
+      if (lbl) lbl.textContent = `${arcOffsetMm >= 0 ? '+' : ''}${arcOffsetMm.toFixed(1)} mm • ${this.state.multisliceCount}×${this.state.multisliceStepMm}mm`;
+      if (slider && document.activeElement !== slider) slider.value = String(clamp(match.frac, 0, 1));
     }
+  }
+
+  sampleArchAtArcLen(targetS) {
+    const cache = this.panoCache;
+    if (!cache?.samples?.length) return null;
+    const samples = cache.samples;
+    const totalLen = cache.totalLen || 1;
+    const s = clamp(targetS, 0, totalLen);
+    let lo = 0;
+    let hi = samples.length - 1;
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (samples[mid].s <= s) lo = mid;
+      else hi = mid;
+    }
+    const a = samples[lo];
+    const b = samples[hi];
+    const span = Math.max(1e-6, b.s - a.s);
+    const t = clamp((s - a.s) / span, 0, 1);
+    let nx = a.nx + (b.nx - a.nx) * t;
+    let ny = a.ny + (b.ny - a.ny) * t;
+    const mag = Math.hypot(nx, ny) || 1;
+    nx /= mag;
+    ny /= mag;
+    let tx = a.tx + (b.tx - a.tx) * t;
+    let ty = a.ty + (b.ty - a.ty) * t;
+    const tMag = Math.hypot(tx, ty) || 1;
+    tx /= tMag;
+    ty /= tMag;
+    return {
+      x: a.x + (b.x - a.x) * t,
+      y: a.y + (b.y - a.y) * t,
+      nx,
+      ny,
+      tx,
+      ty,
+      s
+    };
+  }
+
+  getMultisliceDescriptors() {
+    const cache = this.panoCache;
+    if (!this.volume || !cache?.samples?.length) return [];
+    const { nx, ny, meta } = this.volume;
+    const spXY = (meta.spacingMm || [0.675])[0] || 0.675;
+    const cxVox = this.state.cx * (nx - 1);
+    const cyVox = this.state.cy * (ny - 1);
+    const match = this.findClosestArchSample(cxVox, cyVox);
+    const centerS = cache.samples[match.col]?.s ?? cache.totalLen * 0.5;
+    const count = clamp(Number(this.state.multisliceCount) || 3, 1, 7);
+    const half = Math.floor(count / 2);
+    const stepMm = Number(this.state.multisliceStepMm) || 2;
+    const stepVox = stepMm / spXY;
+    const out = [];
+    for (let k = 0; k < count; k++) {
+      const m = k - half;
+      const offsetMm = m * stepMm;
+      const targetS = centerS + m * stepVox;
+      const outOfRange = targetS < 0 || targetS > cache.totalLen;
+      out.push({
+        slotIdx: k,
+        m,
+        isCenter: m === 0,
+        offsetMm,
+        s: targetS,
+        outOfRange,
+        sample: this.sampleArchAtArcLen(targetS)
+      });
+    }
+    return out;
+  }
+
+  drawMultislicePane() {
+    const canvas = this.canvases.multislice;
+    if (!canvas || !this.volume) return;
+    const box = canvas.parentElement;
+    if (!box || box.clientWidth < 16 || box.clientHeight < 16) return;
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const cssW = box.clientWidth;
+    const cssH = box.clientHeight;
+    const targetW = Math.round(cssW * dpr);
+    const targetH = Math.round(cssH * dpr);
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
+
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#020612';
+    ctx.fillRect(0, 0, cssW, cssH);
+
+    const { nz, meta } = this.volume;
+    const sp = meta.spacingMm || [0.675, 0.675, 0.675];
+    const spXY = sp[0] || 0.675;
+    const spZ = sp[2] || 0.675;
+    const zMinVox = this.panoCache?.zMinVox ?? Math.round(nz * 0.06);
+    const zMaxVox = this.panoCache?.zMaxVox ?? Math.round(nz * 0.88);
+    const zSpanVox = Math.max(8, zMaxVox - zMinVox);
+    const physW = Math.max(24, Math.min(44, this.state.panoThicknessMm + 8));
+    const physH = zSpanVox * spZ;
+    const halfWidthVox = (physW * 0.5) / spXY;
+
+    const descs = this.getMultisliceDescriptors();
+    const count = Math.max(1, descs.length);
+    const paneView = this.state.panes.multislice || { zoom: 1, panX: 0, panY: 0 };
+    const padX = 8;
+    const topPad = 18;
+    const botPad = 16;
+    const gap = count >= 5 ? 4 : 6;
+    const availW = Math.max(60, cssW - padX * 2 - gap * (count - 1));
+    const availH = Math.max(40, cssH - topPad - botPad);
+    const baseScale = Math.min(availH / physH, (availW / count) / physW);
+    const stripW = physW * baseScale * paneView.zoom;
+    const stripH = physH * baseScale * paneView.zoom;
+    const slotStride = Math.max(stripW + gap, availW / count + gap * 0.5);
+    const groupW = stripW + (count - 1) * slotStride;
+    const startX = (cssW - groupW) * 0.5 + paneView.panX;
+    const startY = topPad + (availH - stripH) * 0.5 + paneView.panY;
+
+    const imgW = 72;
+    const imgH = clamp(Math.round(zSpanVox), 48, 260);
+    if (!this.msOffCanvas) this.msOffCanvas = document.createElement('canvas');
+    const off = this.msOffCanvas;
+    if (off.width !== imgW || off.height !== imgH) {
+      off.width = imgW;
+      off.height = imgH;
+    }
+    const offCtx = off.getContext('2d');
+    const imgData = offCtx.createImageData(imgW, imgH);
+    const buf32 = new Uint32Array(imgData.data.buffer);
+    const gray = new Uint8Array(imgW * imgH);
+    const slab = this.getSlabLoopParams(spXY);
+
+    this.multisliceSlots = [];
+    this.viewGeometry.multislice = {
+      cssW, cssH, physW, physH, zMinVox, zMaxVox, halfWidthVox,
+      drawX: startX, drawY: startY, drawW: groupW, drawH: stripH
+    };
+
+    const czVox = this.state.cz * (nz - 1);
+    const zFrac = clamp((zMaxVox - czVox) / Math.max(1, zMaxVox - zMinVox), 0, 1);
+
+    descs.forEach((d, idx) => {
+      const sx = startX + idx * slotStride;
+      const sy = startY;
+      this.multisliceSlots.push({
+        slotIdx: idx,
+        x: sx,
+        y: sy,
+        w: stripW,
+        h: stripH,
+        physW,
+        physH,
+        zMinVox,
+        zMaxVox,
+        halfWidthVox,
+        desc: d
+      });
+
+      if (!d.sample) return;
+      const pt = d.sample;
+
+      for (let py = 0; py < imgH; py++) {
+        const vz = zMaxVox - (py / Math.max(1, imgH - 1)) * zSpanVox;
+        const rowOff = py * imgW;
+        for (let px = 0; px < imgW; px++) {
+          const tB = (px / Math.max(1, imgW - 1)) * 2 - 1; // -1 (Buccal/Outer) -> +1 (Lingual/Inner)
+          const offN = -tB * halfWidthVox;
+          const bx = pt.x + offN * pt.nx;
+          const by = pt.y + offN * pt.ny;
+          let hu;
+          if (slab.count === 1) {
+            hu = this.sampleVoxel(bx, by, vz);
+          } else {
+            let acc = slab.mode === 'mip' ? -1500 : slab.mode === 'minip' ? 4500 : 0;
+            let cnt = 0;
+            for (let s = 0; s < slab.count; s++) {
+              const ds = -slab.halfVox + (2 * slab.halfVox * s) / (slab.count - 1);
+              const v = this.sampleVoxel(bx + ds * pt.tx, by + ds * pt.ty, vz);
+              if (slab.mode === 'mip') { if (v > acc) acc = v; }
+              else if (slab.mode === 'minip') { if (v < acc) acc = v; }
+              else acc += v;
+              cnt++;
+            }
+            hu = cnt ? (slab.mode === 'avg' ? acc / cnt : acc) : -1000;
+          }
+          gray[rowOff + px] = this.huToGray(hu);
+        }
+      }
+
+      if (this.state.sharpen) {
+        const sharp = new Uint8Array(gray);
+        for (let py = 1; py < imgH - 1; py++) {
+          for (let px = 1; px < imgW - 1; px++) {
+            const i = py * imgW + px;
+            const blur4 = (gray[i - 1] + gray[i + 1] + gray[i - imgW] + gray[i + imgW]) * 0.25;
+            const val = gray[i] + (gray[i] - blur4) * 0.85;
+            sharp[i] = val < 0 ? 0 : val > 255 ? 255 : val | 0;
+          }
+        }
+        gray.set(sharp);
+      }
+
+      for (let i = 0; i < gray.length; i++) {
+        const g = gray[i];
+        buf32[i] = (255 << 24) | (g << 16) | (g << 8) | g;
+      }
+      offCtx.putImageData(imgData, 0, 0);
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(sx, sy, stripW, stripH);
+      ctx.clip();
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(off, sx, sy, stripW, stripH);
+
+      if (this.state.showCrosshairs) {
+        // Horizontal GREEN Axial slice indicator
+        const yZ = sy + zFrac * stripH;
+        ctx.strokeStyle = 'rgba(34, 197, 94, 0.9)';
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        ctx.moveTo(sx, yZ);
+        ctx.lineTo(sx + stripW, yZ);
+        ctx.stroke();
+
+        // Vertical Centerline (RED for center slice, YELLOW dashed for adjacent slices)
+        const xMid = sx + stripW * 0.5;
+        ctx.strokeStyle = d.isCenter ? 'rgba(239, 68, 68, 0.95)' : 'rgba(234, 179, 8, 0.82)';
+        ctx.lineWidth = d.isCenter ? 1.4 : 1.05;
+        if (!d.isCenter) ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.moveTo(xMid, sy);
+        ctx.lineTo(xMid, sy + stripH);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Project IAN nerve markers intersecting this strip
+      for (const np of this.state.nervePoints) {
+        const vx = np.xMm / spXY;
+        const vy = np.yMm / spXY;
+        const vz = np.zMm / spZ;
+        const dx = vx - pt.x;
+        const dy = vy - pt.y;
+        const distT = Math.abs(dx * pt.tx + dy * pt.ty) * spXY;
+        if (distT <= 3.0) {
+          const distN = dx * pt.nx + dy * pt.ny;
+          const uN = clamp((-distN / halfWidthVox + 1) * 0.5, 0, 1);
+          const vZ = clamp((zMaxVox - vz) / Math.max(1, zSpanVox), 0, 1);
+          const nxPt = sx + uN * stripW;
+          const nyPt = sy + vZ * stripH;
+          ctx.fillStyle = '#fb923c';
+          ctx.beginPath();
+          ctx.arc(nxPt, nyPt, 3.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+
+      // Strip border + Offset header + B/L markers
+      ctx.strokeStyle = d.isCenter ? 'rgba(239, 68, 68, 0.78)' : 'rgba(234, 179, 8, 0.36)';
+      ctx.lineWidth = d.isCenter ? 1.5 : 1;
+      ctx.strokeRect(sx, sy, stripW, stripH);
+
+      ctx.font = d.isCenter ? '700 10.5px JetBrains Mono, monospace' : '600 10px JetBrains Mono, monospace';
+      ctx.fillStyle = d.outOfRange ? '#64748b' : d.isCenter ? '#ef4444' : '#facc15';
+      ctx.textAlign = 'center';
+      ctx.fillText(`${d.offsetMm > 0 ? '+' : ''}${d.offsetMm.toFixed(1)}`, sx + stripW * 0.5, Math.max(12, sy - 5));
+
+      ctx.font = '700 9px Inter, sans-serif';
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.85)';
+      if (stripW >= 30) {
+        ctx.textAlign = 'left';
+        ctx.fillText('B', sx + 2, sy + stripH + 11);
+        ctx.textAlign = 'right';
+        ctx.fillText('L', sx + stripW - 2, sy + stripH + 11);
+      } else {
+        ctx.textAlign = 'center';
+        ctx.fillText('B·L', sx + stripW * 0.5, sy + stripH + 11);
+      }
+    });
+
+    // Rulers & angles attached to multislice slots
+    ctx.save();
+    ctx.font = '700 11px JetBrains Mono, monospace';
+    for (const r of this.state.rulers.multislice || []) {
+      const slot = this.multisliceSlots[clamp(r.slotIdx ?? 0, 0, this.multisliceSlots.length - 1)];
+      if (!slot) continue;
+      const ax = slot.x + r.u1 * slot.w;
+      const ay = slot.y + r.v1 * slot.h;
+      const bx = slot.x + r.u2 * slot.w;
+      const by = slot.y + r.v2 * slot.h;
+      const distMm = Math.hypot((r.u2 - r.u1) * slot.physW, (r.v2 - r.v1) * slot.physH);
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+      for (const [ex, ey] of [[ax, ay], [bx, by]]) {
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath(); ctx.arc(ex, ey, 3.2, 0, Math.PI * 2); ctx.fill();
+      }
+      const txt = `${distMm.toFixed(1)} mm`;
+      const mx = (ax + bx) * 0.5 + 4;
+      const my = (ay + by) * 0.5 - 4;
+      const tw = ctx.measureText(txt).width + 6;
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.86)';
+      ctx.fillRect(mx - 3, my - 10, tw, 13);
+      ctx.fillStyle = '#7dd3fc';
+      ctx.textAlign = 'left';
+      ctx.fillText(txt, mx, my);
+    }
+
+    for (const ang of this.state.angles.multislice || []) {
+      const slot = this.multisliceSlots[clamp(ang.slotIdx ?? 0, 0, this.multisliceSlots.length - 1)];
+      if (!slot) continue;
+      const pts = ang.pts.map((p) => ({ x: slot.x + p.u * slot.w, y: slot.y + p.v * slot.h }));
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); ctx.lineTo(pts[1].x, pts[1].y); ctx.lineTo(pts[2].x, pts[2].y); ctx.stroke();
+      const v1x = (ang.pts[0].u - ang.pts[1].u) * slot.physW;
+      const v1y = (ang.pts[0].v - ang.pts[1].v) * slot.physH;
+      const v2x = (ang.pts[2].u - ang.pts[1].u) * slot.physW;
+      const v2y = (ang.pts[2].v - ang.pts[1].v) * slot.physH;
+      const cosA = clamp((v1x * v2x + v1y * v2y) / Math.max(1e-6, Math.hypot(v1x, v1y) * Math.hypot(v2x, v2y)), -1, 1);
+      const deg = (Math.acos(cosA) * 180) / Math.PI;
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.85)';
+      ctx.fillRect(pts[1].x + 5, pts[1].y - 12, 46, 14);
+      ctx.fillStyle = '#fde047';
+      ctx.textAlign = 'left';
+      ctx.fillText(`${deg.toFixed(1)}°`, pts[1].x + 8, pts[1].y - 2);
+    }
+
+    if (this.state.pendingPts && this.state.pendingPts.plane === 'multislice') {
+      const slot = this.multisliceSlots[clamp(this.state.pendingPts.slotIdx ?? 0, 0, this.multisliceSlots.length - 1)];
+      if (slot) {
+        const pts = this.state.pendingPts.pts.map((p) => ({ x: slot.x + p.u * slot.w, y: slot.y + p.v * slot.h }));
+        ctx.strokeStyle = '#facc15';
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        pts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+        ctx.stroke();
+        ctx.setLineDash([]);
+        pts.forEach((p) => {
+          ctx.fillStyle = '#facc15';
+          ctx.beginPath(); ctx.arc(p.x, p.y, 3.6, 0, Math.PI * 2); ctx.fill();
+        });
+      }
+    }
+    ctx.restore();
+
+    // 10 mm calibration scale bar (bottom-right)
+    const barPx = 10 * baseScale * paneView.zoom;
+    if (barPx >= 8 && barPx <= cssW * 0.45) {
+      const bx2 = cssW - 10;
+      const bx1 = bx2 - barPx;
+      const by = cssH - 8;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(226, 232, 240, 0.86)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(bx1, by - 4); ctx.lineTo(bx1, by);
+      ctx.lineTo(bx2, by); ctx.lineTo(bx2, by - 4);
+      ctx.stroke();
+      ctx.font = '600 9.5px JetBrains Mono, monospace';
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.86)';
+      ctx.textAlign = 'right';
+      ctx.fillText('10 mm', bx2, by - 7);
+      ctx.restore();
+    }
+
+    this.updatePaneLabels('multislice');
+  }
+
+  screenToMultislice(sx, sy) {
+    if (!this.multisliceSlots.length) return { slotIdx: 0, slot: null, u: 0.5, v: 0.5 };
+    let bestSlot = this.multisliceSlots[0];
+    let bestDist = Infinity;
+    for (const sl of this.multisliceSlots) {
+      if (sx >= sl.x && sx <= sl.x + sl.w) {
+        bestSlot = sl;
+        bestDist = 0;
+        break;
+      }
+      const dx = sx < sl.x ? sl.x - sx : sx - (sl.x + sl.w);
+      if (dx < bestDist) {
+        bestDist = dx;
+        bestSlot = sl;
+      }
+    }
+    return {
+      slotIdx: bestSlot.slotIdx,
+      slot: bestSlot,
+      u: clamp((sx - bestSlot.x) / Math.max(1, bestSlot.w), 0, 1),
+      v: clamp((sy - bestSlot.y) / Math.max(1, bestSlot.h), 0, 1)
+    };
+  }
+
+  stepArchPosition(deltaMm) {
+    if (!this.volume || !this.panoCache?.samples?.length) return;
+    const { nx, ny, meta } = this.volume;
+    const spXY = (meta.spacingMm || [0.675])[0] || 0.675;
+    const match = this.findClosestArchSample(this.state.cx * (nx - 1), this.state.cy * (ny - 1));
+    const curS = this.panoCache.samples[match.col]?.s ?? this.panoCache.totalLen * 0.5;
+    const nextPt = this.sampleArchAtArcLen(curS + deltaMm / spXY);
+    if (!nextPt) return;
+    this.state.cx = clamp(nextPt.x / Math.max(1, nx - 1), 0, 1);
+    this.state.cy = clamp(nextPt.y / Math.max(1, ny - 1), 0, 1);
+    if (this.state.autoArchAngle) {
+      const deg = clamp(Math.round((Math.atan2(nextPt.ty, nextPt.tx) * 180) / Math.PI), -90, 90);
+      this.state.thetaDeg = deg;
+      const thInp = document.getElementById(`${this.uid}-theta`);
+      const thVal = document.getElementById(`${this.uid}-theta-val`);
+      if (thInp) thInp.value = String(deg);
+      if (thVal) thVal.textContent = `${deg}°`;
+    }
+    this.scheduleRender();
   }
 
   scheduleRender() {
@@ -1746,18 +2253,43 @@ export class CBCTMprWorkstation {
     requestAnimationFrame(() => {
       this.rafPending = false;
       if (this.disposed || !this.volume) return;
-      for (const plane of ['axial', 'coronal', 'sagittal', 'pano']) {
+      for (const plane of ['axial', 'multislice', 'coronal', 'sagittal', 'pano']) {
         const paneEl = this.rootEl.querySelector(`[data-cbct-pane="${plane}"]`);
         if (paneEl && !paneEl.hidden && getComputedStyle(paneEl).display !== 'none') {
-          this.drawPane(plane);
+          if (plane === 'multislice') this.drawMultislicePane();
+          else this.drawPane(plane);
         }
       }
     });
   }
 
-  applyCrosshairClick(plane, normU, normV, allowHandleDrag = false) {
+  applyCrosshairClick(plane, normU, normV, allowHandleDrag = false, slotIdx = null) {
     if (!this.volume) return;
     const { nx, ny, nz } = this.volume;
+
+    if (plane === 'multislice') {
+      const slot = this.multisliceSlots[clamp(slotIdx ?? Math.floor(this.multisliceSlots.length / 2), 0, Math.max(0, this.multisliceSlots.length - 1))];
+      if (slot?.desc?.sample) {
+        const pt = slot.desc.sample;
+        const offN = -(normU * 2 - 1) * slot.halfWidthVox;
+        const vx = pt.x + offN * pt.nx;
+        const vy = pt.y + offN * pt.ny;
+        const vz = clamp(slot.zMaxVox - normV * (slot.zMaxVox - slot.zMinVox), 0, nz - 1);
+        this.state.cx = clamp(vx / Math.max(1, nx - 1), 0, 1);
+        this.state.cy = clamp(vy / Math.max(1, ny - 1), 0, 1);
+        this.state.cz = clamp(vz / Math.max(1, nz - 1), 0, 1);
+        if (this.state.autoArchAngle) {
+          const deg = clamp(Math.round((Math.atan2(pt.ty, pt.tx) * 180) / Math.PI), -90, 90);
+          this.state.thetaDeg = deg;
+          const thInp = document.getElementById(`${this.uid}-theta`);
+          const thVal = document.getElementById(`${this.uid}-theta-val`);
+          if (thInp) thInp.value = String(deg);
+          if (thVal) thVal.textContent = `${deg}°`;
+        }
+      }
+      this.scheduleRender();
+      return;
+    }
 
     if (plane === 'axial') {
       this.state.cx = clamp(normU, 0, 1);
@@ -1803,7 +2335,7 @@ export class CBCTMprWorkstation {
     this.scheduleRender();
   }
 
-  get3DCoordsAtPlaneNorm(plane, u, v) {
+  get3DCoordsAtPlaneNorm(plane, u, v, slotIdx = null) {
     const { nx, ny, nz, meta } = this.volume;
     const sp = meta.spacingMm || [0.675, 0.675, 0.675];
     let vx = this.state.cx * (nx - 1);
@@ -1812,7 +2344,16 @@ export class CBCTMprWorkstation {
     const rad = (this.state.thetaDeg * Math.PI) / 180;
     const span = Math.max(nx, ny);
 
-    if (plane === 'axial') {
+    if (plane === 'multislice') {
+      const slot = this.multisliceSlots[clamp(slotIdx ?? Math.floor(this.multisliceSlots.length / 2), 0, Math.max(0, this.multisliceSlots.length - 1))];
+      if (slot?.desc?.sample) {
+        const pt = slot.desc.sample;
+        const offN = -(u * 2 - 1) * slot.halfWidthVox;
+        vx = pt.x + offN * pt.nx;
+        vy = pt.y + offN * pt.ny;
+        vz = clamp(slot.zMaxVox - v * (slot.zMaxVox - slot.zMinVox), 0, nz - 1);
+      }
+    } else if (plane === 'axial') {
       vx = u * (nx - 1);
       vy = v * (ny - 1);
     } else if (plane === 'coronal') {
@@ -1847,8 +2388,14 @@ export class CBCTMprWorkstation {
     if (!this.volume) return;
     const el = document.getElementById(`${this.uid}-cursor-readout`);
     if (!el) return;
-    const { u, v } = this.screenToNorm(plane, sx, sy);
-    const info = this.get3DCoordsAtPlaneNorm(plane, u, v);
+    let info;
+    if (plane === 'multislice') {
+      const ms = this.screenToMultislice(sx, sy);
+      info = this.get3DCoordsAtPlaneNorm('multislice', ms.u, ms.v, ms.slotIdx);
+    } else {
+      const { u, v } = this.screenToNorm(plane, sx, sy);
+      info = this.get3DCoordsAtPlaneNorm(plane, u, v);
+    }
     const { nx, ny, nz, meta } = this.volume;
     const sp = meta.spacingMm || [0.675, 0.675, 0.675];
     const relX = (info.xMm - nx * sp[0] * 0.5).toFixed(1);
@@ -1868,7 +2415,10 @@ export class CBCTMprWorkstation {
     if (plane === 'axial') this.state.cz = clamp(this.state.cz + deltaSlices / nz, 0, 1);
     else if (plane === 'coronal') this.state.cy = clamp(this.state.cy + deltaSlices / ny, 0, 1);
     else if (plane === 'sagittal') this.state.cx = clamp(this.state.cx + deltaSlices / nx, 0, 1);
-    else if (plane === 'pano') {
+    else if (plane === 'multislice') {
+      this.stepArchPosition(deltaSlices * (this.state.multisliceStepMm || 2));
+      return;
+    } else if (plane === 'pano') {
       this.state.panoThicknessMm = clamp(this.state.panoThicknessMm + deltaSlices * 2, 2, 36);
       const pSel = document.getElementById(`${this.uid}-pano-mm`);
       if (pSel) pSel.value = String(this.state.panoThicknessMm);
@@ -1891,9 +2441,10 @@ export class CBCTMprWorkstation {
     this.scheduleRender();
   }
 
-  resetPanZoom() {
-    for (const k of ['axial', 'coronal', 'sagittal', 'pano']) {
-      this.state.panes[k] = { zoom: 1.08, panX: 0, panY: 0 };
+  resetPanZoom(onlyPlane = null) {
+    const keys = onlyPlane ? [onlyPlane] : ['axial', 'multislice', 'coronal', 'sagittal', 'pano'];
+    for (const k of keys) {
+      this.state.panes[k] = { zoom: k === 'multislice' ? 1.0 : 1.08, panX: 0, panY: 0 };
     }
   }
 
@@ -1902,9 +2453,9 @@ export class CBCTMprWorkstation {
     if (Array.isArray(m.defaultCenter)) {
       [this.state.cx, this.state.cy, this.state.cz] = m.defaultCenter;
     } else {
-      this.state.cx = 0.5;
-      this.state.cy = 0.45;
-      this.state.cz = 0.36;
+      this.state.cx = 0.48;
+      this.state.cy = 0.195;
+      this.state.cz = 0.355;
     }
     if (Array.isArray(m.archCurve)) {
       this.state.archCurve = m.archCurve.map((p) => [p[0], p[1]]);
@@ -1915,6 +2466,8 @@ export class CBCTMprWorkstation {
     this.state.drawingNewArch = false;
     this.state.draftArchPts = [];
     this.state.panoThicknessMm = 18;
+    this.state.multisliceCount = 3;
+    this.state.multisliceStepMm = 2;
     this.resetPanZoom();
     this.applyPreset('bone');
     this.rebuildPanoCache();
@@ -2060,11 +2613,133 @@ export class CBCTMprWorkstation {
     }
   }
 
-  exportSnapshotPNG() {
-    if (!this.volume) return;
+  getBookmarkState() {
+    return {
+      studyId: this.volume?.meta?.studyId || BUILTIN_CBCT_STUDY_ID,
+      cx: Number(this.state.cx.toFixed(4)),
+      cy: Number(this.state.cy.toFixed(4)),
+      cz: Number(this.state.cz.toFixed(4)),
+      thetaDeg: this.state.thetaDeg,
+      wl: this.state.wl,
+      ww: this.state.ww,
+      slabMode: this.state.slabMode,
+      slabMm: this.state.slabMm,
+      panoThicknessMm: this.state.panoThicknessMm,
+      invert: Boolean(this.state.invert),
+      sharpen: Boolean(this.state.sharpen),
+      layout: this.state.layout,
+      nntOrthoPlane: this.state.nntOrthoPlane,
+      multisliceCount: this.state.multisliceCount,
+      multisliceStepMm: this.state.multisliceStepMm,
+      presetId: this.state.presetId || '',
+      archCurve: (this.state.archCurve || []).map((p) => [p[0], p[1]])
+    };
+  }
+
+  applyBookmarkState(bm) {
+    if (!bm) return;
+    if (typeof bm.cx === 'number') this.state.cx = clamp(bm.cx, 0, 1);
+    if (typeof bm.cy === 'number') this.state.cy = clamp(bm.cy, 0, 1);
+    if (typeof bm.cz === 'number') this.state.cz = clamp(bm.cz, 0, 1);
+    if (typeof bm.thetaDeg === 'number') this.state.thetaDeg = clamp(bm.thetaDeg, -90, 90);
+    if (typeof bm.wl === 'number') this.state.wl = bm.wl;
+    if (typeof bm.ww === 'number') this.state.ww = bm.ww;
+    if (bm.slabMode) this.state.slabMode = bm.slabMode;
+    if (typeof bm.slabMm === 'number') this.state.slabMm = bm.slabMm;
+    if (typeof bm.panoThicknessMm === 'number') this.state.panoThicknessMm = bm.panoThicknessMm;
+    if (typeof bm.invert === 'boolean') this.state.invert = bm.invert;
+    if (typeof bm.sharpen === 'boolean') this.state.sharpen = bm.sharpen;
+    if (bm.layout) this.state.layout = bm.layout;
+    if (bm.nntOrthoPlane) this.state.nntOrthoPlane = bm.nntOrthoPlane;
+    if (typeof bm.multisliceCount === 'number') this.state.multisliceCount = clamp(bm.multisliceCount, 1, 7);
+    if (typeof bm.multisliceStepMm === 'number') this.state.multisliceStepMm = bm.multisliceStepMm;
+    if (typeof bm.presetId === 'string') this.state.presetId = bm.presetId;
+    if (Array.isArray(bm.archCurve) && bm.archCurve.length >= 3) {
+      this.state.archCurve = bm.archCurve.map((p) => [p[0], p[1]]);
+    }
+    this.rebuildLUT();
+    this.rebuildPanoCache(false);
+    this.syncControlsUI();
+    this.scheduleRender();
+  }
+
+  showCaptureNotice(text) {
+    const hint = document.getElementById(`${this.uid}-tool-hint`);
+    if (hint) {
+      hint.textContent = text;
+      hint.style.color = '#34d399';
+      clearTimeout(this.captureNoticeTimer);
+      this.captureNoticeTimer = setTimeout(() => {
+        if (!this.disposed && hint) {
+          hint.style.color = '';
+          hint.textContent = 'Mẹo: Cuộn lăn chuột đổi lát/chạy cung • Nhấp phải kéo Đậm/Nhạt • Kéo ô vuông cam để chỉnh cung OPG';
+        }
+      }, 3600);
+    }
+  }
+
+  async capturePane(plane) {
+    if (!this.volume) return null;
+    const src = this.canvases[plane];
+    if (!src || !src.width || !src.height) return null;
+
     const out = document.createElement('canvas');
-    out.width = 1280;
-    out.height = 880;
+    out.width = Math.max(760, src.width);
+    out.height = Math.max(520, src.height + 54);
+    const ctx = out.getContext('2d');
+    ctx.fillStyle = '#020612';
+    ctx.fillRect(0, 0, out.width, out.height);
+
+    const planeTitles = {
+      axial: 'Axial',
+      multislice: 'Multislice',
+      coronal: 'Coronal',
+      sagittal: 'Sagittal',
+      pano: 'Panoramic'
+    };
+    const planeType = planeTitles[plane] || 'CBCT';
+    const sp = this.volume.meta?.spacingMm || [0.675];
+    const match = this.findClosestArchSample(this.state.cx * (this.volume.nx - 1), this.state.cy * (this.volume.ny - 1));
+    const arcMm = ((this.panoCache?.samples[match.col]?.s || 0) - (this.panoCache?.totalLen || 0) * 0.5) * sp[0];
+
+    ctx.fillStyle = '#071226';
+    ctx.fillRect(0, 0, out.width, 46);
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = '700 15px Inter, system-ui, sans-serif';
+    ctx.fillText(`MMCR CBCT • ${planeType.toUpperCase()} • ${this.volume.meta?.title || this.caseLabel}`, 14, 21);
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '12px JetBrains Mono, monospace';
+    ctx.fillText(`WL ${this.state.wl} / WW ${this.state.ww} • Cung ${arcMm >= 0 ? '+' : ''}${arcMm.toFixed(1)} mm • ${this.state.slabMode.toUpperCase()} (${this.state.slabMm}mm)`, 14, 39);
+
+    const availH = out.height - 54;
+    const s = Math.min((out.width - 16) / src.width, availH / src.height);
+    const dw = src.width * s;
+    const dh = src.height * s;
+    ctx.drawImage(src, (out.width - dw) * 0.5, 50 + (availH - dh) * 0.5, dw, dh);
+
+    const dataUrl = out.toDataURL('image/png');
+    const saved = await saveCbctCapture({
+      patientId: this.options.patientId || this.volume.meta?.patientId || 'VH-2025-001',
+      encounterId: this.options.encounterId || '',
+      studyId: this.volume.meta?.studyId || BUILTIN_CBCT_STUDY_ID,
+      studyTitle: this.volume.meta?.title || 'CBCT Study',
+      planeType,
+      toothRegion: `Vị trí cung ${arcMm >= 0 ? '+' : ''}${arcMm.toFixed(1)} mm`,
+      note: `${planeType} (${this.state.slabMode.toUpperCase()} ${this.state.slabMm}mm, WL ${this.state.wl}/WW ${this.state.ww})`,
+      dataUrl,
+      bookmark: this.getBookmarkState()
+    }, this.options.apiFetch || null, Boolean(this.options.canMutateServer));
+
+    this.options.onCapture?.(saved);
+    this.showCaptureNotice(`✓ Đã lưu ảnh ${planeType} vào CBCT Studio & Thư viện!`);
+    return saved;
+  }
+
+  async exportSnapshotPNG(shouldDownload = true, saveToManager = true) {
+    if (!this.volume) return null;
+    const out = document.createElement('canvas');
+    out.width = 1360;
+    out.height = 900;
     const ctx = out.getContext('2d');
     ctx.fillStyle = '#030816';
     ctx.fillRect(0, 0, out.width, out.height);
@@ -2074,14 +2749,23 @@ export class CBCTMprWorkstation {
     ctx.fillText(`MMCR CBCT MULTI-PLANAR SNAPSHOT • ${this.caseLabel}`, 24, 32);
     ctx.fillStyle = '#94a3b8';
     ctx.font = '13px JetBrains Mono, monospace';
-    ctx.fillText(`WL ${this.state.wl} / WW ${this.state.ww} • Mode ${this.state.slabMode.toUpperCase()} (${this.state.slabMm}mm) • De-identified Study`, 24, 54);
+    ctx.fillText(`WL ${this.state.wl} / WW ${this.state.ww} • Mode ${this.state.slabMode.toUpperCase()} (${this.state.slabMm}mm) • Multislice ${this.state.multisliceCount}×${this.state.multisliceStepMm}mm`, 24, 54);
 
-    const slots = [
-      ['axial', 24, 72, 608, 380, 'AXIAL'],
-      ['coronal', 648, 72, 608, 380, 'CORONAL'],
-      ['sagittal', 24, 472, 608, 380, 'SAGITTAL'],
-      ['pano', 648, 472, 608, 380, 'PANORAMIC OPG']
-    ];
+    const ortho = this.state.nntOrthoPlane === 'coronal' ? 'coronal' : 'sagittal';
+    const slots = this.state.layout === 'quad'
+      ? [
+          ['axial', 24, 72, 648, 390, 'AXIAL'],
+          ['coronal', 688, 72, 648, 390, 'CORONAL'],
+          ['sagittal', 24, 480, 648, 390, 'SAGITTAL'],
+          ['pano', 688, 480, 648, 390, 'PANORAMIC OPG']
+        ]
+      : [
+          ['axial', 24, 72, 648, 390, 'AXIAL'],
+          ['multislice', 688, 72, 648, 390, `MULTISLICE (${this.state.multisliceCount}×${this.state.multisliceStepMm}mm)`],
+          [ortho, 24, 480, 648, 390, ortho.toUpperCase()],
+          ['pano', 688, 480, 648, 390, 'PANORAMIC OPG']
+        ];
+
     for (const [plane, x, y, w, h, lbl] of slots) {
       ctx.fillStyle = '#020612';
       ctx.fillRect(x, y, w, h);
@@ -2099,10 +2783,30 @@ export class CBCTMprWorkstation {
       ctx.fillText(lbl, x + 10, y + 20);
     }
 
-    const a = document.createElement('a');
-    a.href = out.toDataURL('image/png');
-    a.download = `CBCT_MPR_${Date.now()}.png`;
-    a.click();
+    const dataUrl = out.toDataURL('image/png');
+    if (shouldDownload) {
+      const a = document.createElement('a');
+      a.href = dataUrl;
+      a.download = `CBCT_NNT_${Date.now()}.png`;
+      a.click();
+    }
+    if (saveToManager) {
+      const saved = await saveCbctCapture({
+        patientId: this.options.patientId || this.volume.meta?.patientId || 'VH-2025-001',
+        encounterId: this.options.encounterId || '',
+        studyId: this.volume.meta?.studyId || BUILTIN_CBCT_STUDY_ID,
+        studyTitle: this.volume.meta?.title || 'CBCT Study',
+        planeType: '4-Khung',
+        toothRegion: 'Tổng hợp 4 khung NNT',
+        note: `4-Khung NNT (Multislice ${this.state.multisliceCount}×${this.state.multisliceStepMm}mm, WL ${this.state.wl}/WW ${this.state.ww})`,
+        dataUrl,
+        bookmark: this.getBookmarkState()
+      }, this.options.apiFetch || null, Boolean(this.options.canMutateServer));
+      this.options.onCapture?.(saved);
+      this.showCaptureNotice('✓ Đã lưu ảnh 4-Khung NNT vào CBCT Studio!');
+      return saved;
+    }
+    return dataUrl;
   }
 
   syncControlsUI() {
@@ -2122,9 +2826,19 @@ export class CBCTMprWorkstation {
     }
     this.rootEl.querySelectorAll('[data-cbct-pane]').forEach((p) => {
       const key = p.dataset.cbctPane;
-      const hideForTri = this.state.layout === 'tri' && key === 'pano';
+      let hideByLayout = false;
+      if (this.state.layout === 'nnt') {
+        hideByLayout = (key === 'coronal' && this.state.nntOrthoPlane !== 'coronal')
+          || (key === 'sagittal' && this.state.nntOrthoPlane !== 'sagittal');
+      } else if (this.state.layout === 'opg-multi') {
+        hideByLayout = key !== 'pano' && key !== 'multislice';
+      } else if (this.state.layout === 'quad') {
+        hideByLayout = key === 'multislice';
+      } else if (this.state.layout === 'tri') {
+        hideByLayout = key === 'pano' || key === 'multislice';
+      }
       const hideForSolo = Boolean(this.state.soloPane && this.state.soloPane !== key);
-      p.hidden = hideForTri || hideForSolo;
+      p.hidden = hideByLayout || hideForSolo;
       const soloBtn = p.querySelector('[data-solo-plane]');
       if (soloBtn) soloBtn.classList.toggle('active', this.state.soloPane === key);
     });
@@ -2141,6 +2855,11 @@ export class CBCTMprWorkstation {
     setVal(`${uid}-pano-mm`, this.state.panoThicknessMm);
     setVal(`${uid}-theta`, this.state.thetaDeg);
     setTxt(`${uid}-theta-val`, `${this.state.thetaDeg}°`);
+    setTxt(`${uid}-ms-count`, this.state.multisliceCount);
+    setVal(`${uid}-ms-step`, this.state.multisliceStepMm);
+    if (this.volume?.meta?.studyId) {
+      setVal(`${uid}-study-select`, this.volume.meta.studyId);
+    }
 
     document.getElementById(`${uid}-cross-toggle`)?.classList.toggle('active', this.state.showCrosshairs);
     document.getElementById(`${uid}-auto-arch`)?.classList.toggle('active', this.state.autoArchAngle);
@@ -2178,8 +2897,21 @@ export class CBCTMprWorkstation {
         if (!this.disposed) this.setLoading(true, pct, msg);
       });
       if (!this.disposed) {
+        try {
+          const savedStudy = await saveCustomCbctStudy(vol, {
+            patientId: this.options.patientId || 'VH-2025-001',
+            title: vol.meta?.title || `CBCT DICOM (${vol.dims?.join('×')})`
+          });
+          vol.meta.studyId = savedStudy.studyId;
+          vol.meta.title = savedStudy.title;
+          this.options.onVolumeImported?.(savedStudy);
+        } catch {
+          // Ignore IDB storage quota fallback cleanly
+        }
         this.setVolume(vol);
+        await this.refreshStudyDropdown();
         this.setLoading(false);
+        this.showCaptureNotice('✓ Đã nạp & lưu khối DICOM vào CBCT Studio!');
       }
     } catch (err) {
       if (!this.disposed) {
@@ -2227,6 +2959,33 @@ export class CBCTMprWorkstation {
       const stepBtn = e.target.closest('[data-step-plane]');
       if (stepBtn) {
         this.stepPlane(stepBtn.dataset.stepPlane, Number(stepBtn.dataset.step));
+        return;
+      }
+      const msDeltaBtn = e.target.closest('[data-ms-count-delta]');
+      if (msDeltaBtn) {
+        const idx = MULTISLICE_COUNTS.indexOf(this.state.multisliceCount);
+        const nextIdx = clamp((idx === -1 ? 1 : idx) + Number(msDeltaBtn.dataset.msCountDelta), 0, MULTISLICE_COUNTS.length - 1);
+        this.state.multisliceCount = MULTISLICE_COUNTS[nextIdx];
+        this.syncControlsUI();
+        this.scheduleRender();
+        return;
+      }
+      if (e.target.closest('[data-swap-ortho]')) {
+        this.state.nntOrthoPlane = this.state.nntOrthoPlane === 'sagittal' ? 'coronal' : 'sagittal';
+        this.syncControlsUI();
+        setTimeout(() => this.scheduleRender(), 30);
+        return;
+      }
+      const fitBtn = e.target.closest('[data-fit-plane]');
+      if (fitBtn) {
+        this.resetPanZoom(fitBtn.dataset.fitPlane);
+        this.scheduleRender();
+        return;
+      }
+      const capBtn = e.target.closest('[data-capture-plane]');
+      if (capBtn) {
+        this.capturePane(capBtn.dataset.capturePlane);
+        return;
       }
     });
 
@@ -2248,14 +3007,23 @@ export class CBCTMprWorkstation {
     });
     document.getElementById(`${uid}-cine`)?.addEventListener('click', () => this.toggleCine());
     document.getElementById(`${uid}-reset`)?.addEventListener('click', () => this.resetAll());
-    document.getElementById(`${uid}-export-png`)?.addEventListener('click', () => this.exportSnapshotPNG());
+    document.getElementById(`${uid}-export-png`)?.addEventListener('click', () => this.exportSnapshotPNG(true, true));
+    document.getElementById(`${uid}-save-quad-cap`)?.addEventListener('click', () => this.exportSnapshotPNG(false, true));
     document.getElementById(`${uid}-open-dicom`)?.addEventListener('click', () => this.promptOpenLocalDicom());
     document.getElementById(`${uid}-clear-meas`)?.addEventListener('click', () => {
-      this.state.rulers = { axial: [], coronal: [], sagittal: [], pano: [] };
-      this.state.angles = { axial: [], coronal: [], sagittal: [], pano: [] };
+      this.state.rulers = { axial: [], multislice: [], coronal: [], sagittal: [], pano: [] };
+      this.state.angles = { axial: [], multislice: [], coronal: [], sagittal: [], pano: [] };
       this.state.nervePoints = [];
       this.state.pendingPts = null;
       this.scheduleRender();
+    });
+    document.getElementById(`${uid}-ms-step`)?.addEventListener('change', (e) => {
+      this.state.multisliceStepMm = Number(e.target.value) || 2;
+      this.syncControlsUI();
+      this.scheduleRender();
+    });
+    document.getElementById(`${uid}-study-select`)?.addEventListener('change', (e) => {
+      if (e.target.value) this.loadStudyById(e.target.value);
     });
 
     document.getElementById(`${uid}-cross-toggle`)?.addEventListener('click', () => {
@@ -2330,7 +3098,14 @@ export class CBCTMprWorkstation {
         if (plane === 'axial') this.state.cz = val;
         else if (plane === 'coronal') this.state.cy = val;
         else if (plane === 'sagittal') this.state.cx = val;
-        else if (plane === 'pano') {
+        else if (plane === 'multislice' && this.panoCache?.samples?.length) {
+          const samples = this.panoCache.samples;
+          const pt = samples[clamp(Math.round(val * (samples.length - 1)), 0, samples.length - 1)];
+          if (pt && this.volume) {
+            this.state.cx = clamp(pt.x / Math.max(1, this.volume.nx - 1), 0, 1);
+            this.state.cy = clamp(pt.y / Math.max(1, this.volume.ny - 1), 0, 1);
+          }
+        } else if (plane === 'pano') {
           this.state.panoThicknessMm = Math.round(2 + val * 34);
           this.rebuildPanoCache(false);
         }
@@ -2348,7 +3123,7 @@ export class CBCTMprWorkstation {
     });
 
     // Pointer + Wheel interaction on each canvas
-    for (const plane of ['axial', 'coronal', 'sagittal', 'pano']) {
+    for (const plane of ['axial', 'multislice', 'coronal', 'sagittal', 'pano']) {
       const canvas = this.canvases[plane];
       if (!canvas) continue;
 
@@ -2390,7 +3165,8 @@ export class CBCTMprWorkstation {
         const rect = canvas.getBoundingClientRect();
         const sx = e.clientX - rect.left;
         const sy = e.clientY - rect.top;
-        const { u, v } = this.screenToNorm(plane, sx, sy);
+        const msPos = plane === 'multislice' ? this.screenToMultislice(sx, sy) : null;
+        const { u, v } = msPos ? { u: msPos.u, v: msPos.v } : this.screenToNorm(plane, sx, sy);
 
         // Right-click: delete arch point on Axial if hit, else standard W/L drag
         if (e.button === 2) {
@@ -2432,10 +3208,10 @@ export class CBCTMprWorkstation {
         const tool = this.state.tool;
         if (tool === 'ruler') {
           if (!this.state.pendingPts || this.state.pendingPts.plane !== plane || this.state.pendingPts.type !== 'ruler') {
-            this.state.pendingPts = { plane, type: 'ruler', pts: [{ u, v }] };
+            this.state.pendingPts = { plane, type: 'ruler', slotIdx: msPos?.slotIdx ?? 0, pts: [{ u, v }] };
           } else {
             const p0 = this.state.pendingPts.pts[0];
-            this.state.rulers[plane].push({ u1: p0.u, v1: p0.v, u2: u, v2: v });
+            this.state.rulers[plane].push({ slotIdx: this.state.pendingPts.slotIdx ?? 0, u1: p0.u, v1: p0.v, u2: u, v2: v });
             this.state.pendingPts = null;
           }
           this.scheduleRender();
@@ -2444,11 +3220,11 @@ export class CBCTMprWorkstation {
 
         if (tool === 'angle') {
           if (!this.state.pendingPts || this.state.pendingPts.plane !== plane || this.state.pendingPts.type !== 'angle') {
-            this.state.pendingPts = { plane, type: 'angle', pts: [{ u, v }] };
+            this.state.pendingPts = { plane, type: 'angle', slotIdx: msPos?.slotIdx ?? 0, pts: [{ u, v }] };
           } else {
             this.state.pendingPts.pts.push({ u, v });
             if (this.state.pendingPts.pts.length >= 3) {
-              this.state.angles[plane].push({ pts: [...this.state.pendingPts.pts] });
+              this.state.angles[plane].push({ slotIdx: this.state.pendingPts.slotIdx ?? 0, pts: [...this.state.pendingPts.pts] });
               this.state.pendingPts = null;
             }
           }
@@ -2457,7 +3233,7 @@ export class CBCTMprWorkstation {
         }
 
         if (tool === 'nerve') {
-          const coords = this.get3DCoordsAtPlaneNorm(plane, u, v);
+          const coords = this.get3DCoordsAtPlaneNorm(plane, u, v, msPos?.slotIdx ?? null);
           this.state.nervePoints.push({ xMm: coords.xMm, yMm: coords.yMm, zMm: coords.zMm });
           this.scheduleRender();
           return;
@@ -2507,8 +3283,8 @@ export class CBCTMprWorkstation {
           const pv = this.state.panes[plane];
           this.dragState = { plane, mode: 'pan', startX: sx, startY: sy, origPanX: pv.panX, origPanY: pv.panY };
         } else {
-          this.dragState = { plane, mode: 'crosshair' };
-          this.applyCrosshairClick(plane, u, v, true);
+          this.dragState = { plane, mode: 'crosshair', slotIdx: msPos?.slotIdx ?? null };
+          this.applyCrosshairClick(plane, u, v, true, msPos?.slotIdx ?? null);
         }
         canvas.setPointerCapture(e.pointerId);
       });
@@ -2534,8 +3310,13 @@ export class CBCTMprWorkstation {
         const ds = this.dragState;
 
         if (ds.mode === 'crosshair') {
-          const { u, v } = this.screenToNorm(plane, sx, sy);
-          this.applyCrosshairClick(plane, u, v);
+          if (plane === 'multislice') {
+            const msMove = this.screenToMultislice(sx, sy);
+            this.applyCrosshairClick(plane, msMove.u, msMove.v, false, ds.slotIdx ?? msMove.slotIdx);
+          } else {
+            const { u, v } = this.screenToNorm(plane, sx, sy);
+            this.applyCrosshairClick(plane, u, v);
+          }
         } else if (ds.mode === 'rotate') {
           const deg = clamp(Math.round((Math.atan2(sy - ds.cy, sx - ds.cx) * 180) / Math.PI), -90, 90);
           this.state.thetaDeg = deg;
